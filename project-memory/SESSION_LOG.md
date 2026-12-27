@@ -1692,3 +1692,7 @@ Owner requested all eleven fixes without console testing. Read pinned Puckbridge
 ## 2026-12-27 — v1.6.7-experimental preparation
 
 Owner requested a version bump, changelog and publication after CI. Include F139–F149. Select the full versioned main SHA only after all its push checks pass. Use the manual DEV workflow, verify the release and all seven assets, then update the public download links. No PS5 testing.
+
+## 2026-12-27 — v1.6.7-experimental published
+
+GitHub published [v1.6.7-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.7-experimental) at 2026-12-27T09:12:23Z from `06fa8d7c831ee21de0ff26f65972e68f49894bc9` through [DEV workflow 52085992318](https://github.com/MNeroba/SteamController-PS5/actions/runs/52085992318). The tag resolves to the selected source. All seven downloaded assets matched their GitHub digests. The single ELF is 2,335,760 bytes with SHA-256 `a554f48166869133e49a427cb3cf22c3e0f2b501a801f4cd068436999a005648`. The checksum file, Payload Manager metadata, embedded version and source SHA match. Physical PS5 verification remains NOT_RUN. The stable release gate and firmware compatibility status are unchanged. For the next source change, run `make -C tests clean test && make -C tests sanitize && python3 payload/gen_html.py && bash scripts/run_webui_browser.sh`. Keep physical checks on hold until requested.
