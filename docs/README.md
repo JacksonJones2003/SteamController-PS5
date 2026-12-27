@@ -1,6 +1,6 @@
 # Documentation
 
-[Console and mobile WebUI review (Russian)](development/WEBUI_AUDIT_1.6.8.md) covers F166–F176 on local source after F158–F165.
+[Console and mobile WebUI review (Russian)](development/WEBUI_AUDIT_1.6.8.md) covers F166–F176 and their verified local fixes after the 1.6.8 prerelease.
 
 See the [v1.6.8 follow-up audit (Russian)](development/RELEASE_AUDIT_1.6.8.md) for the F150–F157 retest, original F158–F165 findings and their local fixes after publication.
 

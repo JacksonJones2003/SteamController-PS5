@@ -1,5 +1,9 @@
 # Project memory — current continuation entry
 
+## 2026-12-27 — WebUI F166–F176 implemented locally
+
+[Resolutions](../docs/development/WEBUI_AUDIT_1.6.8.md) · [Verification](TEST_LOG.md#webui-fixes-166-176). Source af3e487. Earlier open items below are historical. The published tag was unchanged. For subsequent changes to `payload/web/index.html`, run `python3 payload/gen_html.py && bash scripts/run_webui_browser.sh`, then repeat host and SDK checks. PS5 and physical phone tests remain on hold.
+
 ## 2026-12-27 — console and mobile WebUI audit
 
 [Open F166–F176](../docs/development/WEBUI_AUDIT_1.6.8.md) · [Host results](TEST_LOG.md#webui-check-168). No product changes in this audit. First follow-up when fixes are requested — add a failing section visibility assertion after a real Gyro click in `tests/webui_remap_browser.js`, before any automatic scroll. Run `bash scripts/run_webui_browser.sh`. Also cover header resizing and editing before the first profile load. Physical PS5 and phone NOT_RUN.

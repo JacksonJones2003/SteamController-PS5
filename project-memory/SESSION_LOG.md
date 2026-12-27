@@ -1724,3 +1724,7 @@ Implemented F161 in d99f417, USB and reporting in 48533c8, portal and browser co
 ## 2026-12-27 — WebUI F166–F176
 
 [Console and mobile review](../docs/development/WEBUI_AUDIT_1.6.8.md) · [host results](TEST_LOG.md#webui-check-168). Open P1 findings F166 section jumps, F167 overlapping mobile navigation and F168 silently discarded edits before initial load. P2 F169–F176 cover request recovery, pairing display, focus, intermediate widths, profile labels and unsupported live input hints. Audit only. No changes to product behavior, remote issues or releases. Next offline check after adding regression assertions in tests/webui_remap_browser.js — `bash scripts/run_webui_browser.sh`. PS5 NOT_RUN.
+
+## 2026-12-27 — local WebUI follow-up F166–F176
+
+Resolved in d7930ab, d4963d7, e40904b and af3e487. [Resolution matrix](../docs/development/WEBUI_AUDIT_1.6.8.md) · [Test record](TEST_LOG.md#webui-fixes-166-176). No hardware, version or remote changes. Next offline check after WebUI changes is `python3 payload/gen_html.py && bash scripts/run_webui_browser.sh`. Physical PS5 behavior remains unverified.

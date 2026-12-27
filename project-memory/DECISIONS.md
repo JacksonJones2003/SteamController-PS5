@@ -623,3 +623,7 @@ Treat a committed title change as an input boundary even with an identical profi
 ## ADR-077 — bounded retries and confirmation boundaries (2026-12-27)
 
 Preserve a working Auto fallback. On its failure let the next live demand probe OUT. Give each outstanding route a turn before pulses and cap retries at three rounds started within 200 ms. Keep the aggregate stop outcome independent of later transfers. Commit the observed app instance with its title. Confirm a deleted profile restore before applying a proposed name. Serialize service writes through fresh readback after an eight-second request deadline, including body reads. [Evidence and scope](TEST_LOG.md#fix-158-165).
+
+## ADR-078 — WebUI readiness and reconciliation (2026-12-27)
+
+Keep the first editor inert until canonical data arrives. Preserve an initialized editor across transient disconnects. Time out profile and phone requests through body completion. Reconcile uncertain writes through reads only. Keep the one-time pairing display tied to its issuance and remaining lifetime. Derive navigation positions from content after layout and reuse buttons to retain keyboard focus. [Evidence](TEST_LOG.md#webui-fixes-166-176).
