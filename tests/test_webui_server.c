@@ -210,6 +210,15 @@ static void test_phone_access(void) {
     assert(request("GET /api/phone HTTP/1.1\r\nHost: localhost\r\n\r\n",out,sizeof(out))==200);
     assert(strstr(out,"\"enabled\":true") && strstr(out,"\"code\":\"\""));
 
+    assert(strstr(out,"\"code_ms\":") && !strstr(out,"\"code_ms\":0"));
+    assert(strstr(out,"\"code_id\":"));
+    uint64_t now;
+    assert(webui_monotonic_ms(NULL,&now)==0);
+    webui_phone_info(now,&stale);
+    assert(stale.enabled && stale.code_ms && stale.code_ms<=WEBUI_PAIR_TTL_MS);
+    unsigned issued=stale.code_id;
+    webui_phone_info(now+WEBUI_PAIR_TTL_MS,&stale);
+    assert(stale.enabled && !stale.code_ms);
     int index=phone_request(host,"HEAD","/",NULL,NULL,"",out,sizeof(out));
     if (index!=200) fprintf(stderr,"Phone index request returned %d\n",index);
     assert(index==200);
@@ -220,6 +229,9 @@ static void test_phone_access(void) {
     const char *body=strstr(out,"\r\n\r\n");
     assert(body && strlen(body+4)==64);
     memcpy(token,body+4,sizeof(token));
+    assert(webui_monotonic_ms(NULL,&now)==0);
+    webui_phone_info(now,&stale);
+    assert(stale.paired && !stale.code_ms);
     assert(phone_request(host,"POST","/api/phone/pair",origin,NULL,code,out,sizeof(out))==401);
     assert(phone_request(host,"GET","/api/profiles",NULL,token,"",out,sizeof(out))==200);
     assert(phone_request(host,"GET","/api/status",NULL,token,"",out,sizeof(out))==200);
@@ -245,9 +257,12 @@ static void test_phone_access(void) {
     for (unsigned tries=0; tries<WEBUI_PAIR_ATTEMPTS; ++tries)
         assert(phone_request(host,"POST","/api/phone/pair",origin,NULL,wrong,out,sizeof(out))==401);
     assert(phone_request(host,"POST","/api/phone/pair",origin,NULL,code,out,sizeof(out))==401);
+    assert(request("GET /api/phone HTTP/1.1\r\nHost: localhost\r\n\r\n",out,sizeof(out))==200);
+    assert(strstr(out,"\"code_ms\":0"));
     assert(request(enable,out,sizeof(out))==200);
-    uint64_t now;
     assert(webui_monotonic_ms(NULL,&now)==0);
+    webui_phone_info(now,&stale);
+    assert(stale.code_id!=issued && stale.code_ms);
     webui_phone_info(now+60u*60u*1000u,&stale);
     assert(!stale.enabled);
     assert(request(disable,out,sizeof(out))==200 && strstr(out,"\"enabled\":false"));

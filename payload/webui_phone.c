@@ -22,6 +22,7 @@ static struct {
     int listener;
     uint64_t generation;
     uint64_t started;
+    unsigned code_id;
     uint32_t address, mask, paired_peer;
     char host[22];
     char token[WEBUI_TOKEN_HEX_LENGTH + 1];
@@ -91,7 +92,9 @@ static int bind_private(unsigned port, uint32_t *address, uint32_t *mask, char h
     return listener;
 }
 
-int webui_phone_start(unsigned port, uint64_t now, char code[WEBUI_PAIR_CODE_LENGTH + 1]) {
+int webui_phone_start(unsigned port, uint64_t now, char code[WEBUI_PAIR_CODE_LENGTH + 1],
+                      unsigned *code_id) {
+    if (!code_id) return -1;
     pthread_mutex_lock(&phone_lock);
     int result = -1;
     if (active_locked(now)) {
@@ -108,6 +111,7 @@ int webui_phone_start(unsigned port, uint64_t now, char code[WEBUI_PAIR_CODE_LEN
     }
     if (result == 0) {
         phone.started = now;
+        *code_id = ++phone.code_id;
         phone.paired_peer = 0;
         memset(phone.token, 0, sizeof(phone.token));
     }
@@ -127,6 +131,12 @@ void webui_phone_info(uint64_t now, webui_phone_info_t *info) {
     if (active_locked(now)) {
         info->enabled = 1;
         info->paired = phone.paired_peer != 0;
+        info->code_id = phone.code_id;
+        /* All reads, refreshes and redemptions here hold phone_lock.
+         * A display query never consumes or extends a pairing attempt. */
+        uint64_t age = now - phone.started;
+        if (phone.pairing.active && !info->paired && age < WEBUI_PAIR_TTL_MS)
+            info->code_ms = WEBUI_PAIR_TTL_MS - (unsigned)age;
         memcpy(info->host, phone.host, sizeof(info->host));
     }
     pthread_mutex_unlock(&phone_lock);

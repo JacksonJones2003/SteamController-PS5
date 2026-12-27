@@ -268,6 +268,7 @@ static int admit_request(void *context, const webui_http_request_t *request) {
 
 static void phone_reply(int fd, webui_route_request_t route, size_t length, int post) {
     char code[WEBUI_PAIR_CODE_LENGTH + 1] = "";
+    unsigned issued = 0;
     uint64_t now;
     if (webui_monotonic_ms(NULL, &now) != 0) {
         webui_phone_stop();
@@ -280,7 +281,7 @@ static void phone_reply(int fd, webui_route_request_t route, size_t length, int 
             REPLY_TXT(fd, 400, "Expected an empty request with on=0 or on=1"); return;
         }
         if (on[0] == '0') webui_phone_stop();
-        else if (webui_phone_start(g_listener_port, now, code) != 0) {
+        else if (webui_phone_start(g_listener_port, now, code, &issued) != 0) {
             REPLY_TXT(fd, 503, "Could not start phone access. Check the PS5 home network and try again.");
             return;
         }
@@ -289,11 +290,12 @@ static void phone_reply(int fd, webui_route_request_t route, size_t length, int 
     }
     webui_phone_info_t info;
     webui_phone_info(now, &info);
-    char json[144];
+    if (!info.code_ms || info.code_id != issued) code[0] = 0;
+    char json[192];
     int bytes = snprintf(json, sizeof(json),
-        "{\"enabled\":%s,\"paired\":%s,\"url\":\"%s%s%s\",\"code\":\"%s\"}",
+        "{\"enabled\":%s,\"paired\":%s,\"url\":\"%s%s%s\",\"code\":\"%s\",\"code_id\":%u,\"code_ms\":%u}",
         info.enabled ? "true" : "false", info.paired ? "true" : "false",
-        info.enabled ? "http://" : "", info.host, info.enabled ? "/" : "", code);
+        info.enabled ? "http://" : "", info.host, info.enabled ? "/" : "", code, info.code_id, info.code_ms);
     if (bytes < 0 || (size_t)bytes >= sizeof(json)) REPLY_TXT(fd, 500, "Phone status overflow");
     else reply(fd, 200, "application/json", json, (size_t)bytes);
 }

@@ -12,11 +12,13 @@ typedef struct {
 typedef struct {
     int enabled;
     int paired;
+    unsigned code_id, code_ms; /* Display generation and remaining validity, never the code. */
     char host[22]; /* IPv4 literal, colon, port and terminator */
 } webui_phone_info_t;
 
 /* A new pairing code revokes the preceding phone credential. Times are monotonic. */
-int webui_phone_start(unsigned port, uint64_t now, char code[WEBUI_PAIR_CODE_LENGTH + 1]);
+int webui_phone_start(unsigned port, uint64_t now, char code[WEBUI_PAIR_CODE_LENGTH + 1],
+                      unsigned *code_id);
 void webui_phone_stop(void);
 void webui_phone_info(uint64_t now, webui_phone_info_t *info);
 /* The accept loop owns the returned duplicate until it closes it. */
