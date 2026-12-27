@@ -1728,3 +1728,7 @@ Implemented F161 in d99f417, USB and reporting in 48533c8, portal and browser co
 ## 2026-12-27 — local WebUI follow-up F166–F176
 
 Resolved in d7930ab, d4963d7, e40904b and af3e487. [Resolution matrix](../docs/development/WEBUI_AUDIT_1.6.8.md) · [Test record](TEST_LOG.md#webui-fixes-166-176). No hardware, version or remote changes. Next offline check after WebUI changes is `python3 payload/gen_html.py && bash scripts/run_webui_browser.sh`. Physical PS5 behavior remains unverified.
+
+## 2026-12-27 UTC — v1.6.9-experimental preparation
+
+Owner requested a GitHub experimental prerelease after CI. Include F158–F165 and F166–F176, update version, metadata, loading guide, changelog and DEV default. Require successful push checks for the exact main commit, then manual DEV verification and confirmation of published assets. No physical tests or stable release.

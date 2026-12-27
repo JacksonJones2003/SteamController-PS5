@@ -2,6 +2,25 @@
 
 DEV entries describe software and build verification. They do not establish physical PS5 compatibility. The dev.1–dev.9 and v1.0.0-experimental.1/.2 GitHub releases and tags were removed during the 1.0.0 Experimental consolidation; the entries below remain historical records and their assets are archived outside the repository.
 
+## v1.6.9-experimental
+
+2026-12-27 · Experimental release following the v1.6.8 feedback and WebUI audits. Physical PS5 testing remains pending.
+
+### Bug Fixes
+
+- Auto can resume USB vibration when the fallback channel also fails. Pending motor stops take priority over new pulses.
+- Toggle bindings reset when a new instance of the same game starts.
+- Cancelling a profile restore leaves the name, draft and save controls unchanged. Editing stays disabled until the first profile loads.
+- A stalled status request no longer blocks startup. Game Hooks waits for a fresh settings read before allowing another change after a timeout.
+- Reconnecting a phone retries an incomplete profile load and preserves an open draft. Expired, replaced and used pairing codes disappear from the console.
+- Section links scroll to the requested content, including after reload. The header adapts to status changes and narrow screens, and keyboard selection keeps focus.
+
+### New Features / Improvements
+
+- Profile requests time out after eight seconds. If a save reply is lost, the editor checks the stored values once and keeps unconfirmed edits. **Check save** repeats the check without resending the save.
+- Each vibration channel gets up to three attempts to confirm a stop. Diagnostics show whether every channel confirmed the stop.
+- The console identifies manual profile selection. Phones show touch instructions and the active profile, with the unavailable live gyro meter hidden. Reload open settings pages after updating.
+
 ## v1.6.8-experimental
 
 2026-12-27 · Experimental release following the v1.6.7 audit. Physical PS5 testing remains pending.

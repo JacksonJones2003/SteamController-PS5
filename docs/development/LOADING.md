@@ -1,8 +1,8 @@
 # Experimental DEV build: loading and configuration
 
-Current prerelease: [v1.6.8-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.8-experimental). Use its one ELF and matching checksum. The FW 13.20 result in issue #11 applies to the reporter's patch. This release still needs controlled console verification.
+Current prerelease: [v1.6.9-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.9-experimental). Use its one ELF and matching checksum. The FW 13.20 result in issue #11 applies to the reporter's patch. This release still needs controlled console verification.
 
-After updating to v1.6.8-experimental, reload any open settings pages. If the profile list is unavailable, the selector keeps the profile you are editing. After deleting a profile, use **Retry loading** if Default fails to open. You can also restore a local draft with **Restore profile** if the ID is still available.
+After updating to v1.6.9-experimental, reload any open settings pages. If the profile list is unavailable, the selector keeps the profile you are editing. After deleting a profile, use **Retry loading** if Default fails to open. You can also restore a local draft with **Restore profile** if the ID is still available.
 
 
 **Experimental development build. Not verified on physical PS5 hardware. PS5 firmware 13.60 is the intended test environment, not a confirmed compatible firmware. Use at your own risk.**
@@ -18,10 +18,10 @@ This is a native PS5 ELF, not a PKG/FPKG. A stock console cannot load it using t
 
    ```sh
    # Linux
-   ELF=SteamController-PS5-v1.6.8-experimental.elf
+   ELF=SteamController-PS5-v1.6.9-experimental.elf
    sha256sum --check "$ELF.sha256"
    # macOS
-   ELF=SteamController-PS5-v1.6.8-experimental.elf
+   ELF=SteamController-PS5-v1.6.9-experimental.elf
    shasum -a 256 -c "$ELF.sha256"
    ```
 
@@ -29,7 +29,7 @@ This is a native PS5 ELF, not a PKG/FPKG. A stock console cannot load it using t
 4. Start your independently confirmed compatible payload loader. If it accepts an ELF over TCP, send the verified file to its actual port:
 
    ```sh
-   ELF=SteamController-PS5-v1.6.8-experimental.elf
+   ELF=SteamController-PS5-v1.6.9-experimental.elf
    nc -w 8 <PS5-IP> <loader-port> < "$ELF"
    ```
 
@@ -39,7 +39,7 @@ This is a native PS5 ELF, not a PKG/FPKG. A stock console cannot load it using t
 
 Stop the running payload and wait for its shutdown to finish. Verify and load the current ELF using the steps above. Keep the previous verified file for rollback.
 
-## First launch — v1.6.8-experimental
+## First launch — v1.6.9-experimental
 
 1. Load the verified ELF through an independently confirmed compatible payload loader.
 2. The payload tries to register **Steam Controller Settings** in the PS5 Media section in the background when the per-title installer is available. Registration is retried when the post-success marker or embedded assets are missing; a staged-but-unregistered directory is not treated as installed. Existing foreign or inaccessible paths are not overwritten. Watch for the console notification and check Media.
@@ -57,7 +57,9 @@ The console listener keeps its IPv4 loopback binding and Host/Origin validation.
 
 The listener binds a specific local IPv4 address. Phone peers must be on its local subnet. Enrollment is single-use and limited to five attempts. The phone credential is held in memory and scoped to the paired address. Phone access uses unencrypted HTTP, so enable it on a trusted home network. PS5 system controls, logs, diagnostics, profile creation and deletion remain available from the console. A physical PS5-to-phone session is still unverified.
 
-### Profile editing and feedback in v1.6.8
+### Profile editing and feedback in v1.6.9
+
+Wait for the profile to load before editing. If Save times out, the editor reads the stored profile once. Use **Check save** to repeat this check without sending another save. If the stored values differ, your draft stays open. Reconnecting a phone keeps an open draft. If the pairing code expires or is replaced, use the current code shown on the console.
 
 If another editor saves the same profile, keep the draft using **Export draft** before choosing **Reload saved version**. After a library error, **Retry list** restores the selector without replacing an open draft. If you edit a profile while its copy is being created, the editor keeps your newer changes open. Pause and Resume are disabled until the page receives a fresh status after a connection loss.
 
