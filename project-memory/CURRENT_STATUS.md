@@ -1,5 +1,13 @@
 # Current — published v1.6.8-experimental (2026-12-27)
 
+## 2026-12-27 — repeat audit of v1.6.8-experimental
+
+[Audit](../docs/development/RELEASE_AUDIT_1.6.8.md) · [Test record](TEST_LOG.md#recheck-168). The original F150–F157 checks passed. Three regressions F158–F160, three shared cases F161–F163 and two limitations F164–F165 remain for review. Physical testing is on hold. The published tag and product code are unchanged.
+
+When changes are requested, start in `tests/test_usb_helpers.c::feedback_recovery`. Add a failing test for a single interrupt error, a rejecting control channel and a new 120 ms effect on recovered OUT. Repeat with a queued pulse during a two-route stop. Run `make -C tests build/test_usb_helpers && (cd tests && ./build/test_usb_helpers)`.
+
+## Published artifacts for v1.6.8
+
 GitHub published [v1.6.8-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.8-experimental) at 2026-12-27T09:58:58Z from `4a432a408bc1657d95cf741be376162f63d4a247` through [DEV workflow 52091183177](https://github.com/MNeroba/SteamController-PS5/actions/runs/52091183177). The tag resolves to the selected source. All seven downloaded assets matched their GitHub digests. The single ELF is 2,353,944 bytes with SHA-256 `399f9a0d0ac36abff28a73d7fdb5df73f0fb9c8480dadcfe0d15736ed82d8cb1`. The checksum file, Payload Manager metadata, embedded version and source SHA match.
 
 Physical PS5 verification remains NOT_RUN. The stable release gate and firmware compatibility status are unchanged. For the next source change, run `make -C tests clean test && make -C tests sanitize && python3 payload/gen_html.py && bash scripts/run_webui_browser.sh`. Keep physical checks on hold until requested.

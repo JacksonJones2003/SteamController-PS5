@@ -425,3 +425,7 @@ P0-RUNTIME-POLICY-01 and P0-LINK-NEUTRAL-01 RESOLVED in code and host tests at `
 ## 2026-12-27 UTC — local disposition of F150–F157
 
 F150–F156 addressed in local code through 26fe525. F157 now stops each confirmed motor route. The device effect is still unverified and PS5 testing is on hold. [Results by finding](../docs/development/RELEASE_AUDIT_1.6.7.md). The published 06fa8d7 findings remain valid. No GitHub issue state changed.
+
+## 2026-12-27 UTC — v1.6.8 audit, local findings
+
+[Report for 4a432a4](../docs/development/RELEASE_AUDIT_1.6.8.md). P1 F158 transient OUT recovery, F159 pulse before outstanding stop, F161 same-title app change with latched input (host model). P2 F160 cancelled rename during restoration, F162 stalled status, F163 overlapping settings writes. Review F164 shared stop retry budget and F165 aggregate diagnostics separately. No GitHub issue operations.
