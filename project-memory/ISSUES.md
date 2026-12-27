@@ -429,3 +429,7 @@ F150–F156 addressed in local code through 26fe525. F157 now stops each confirm
 ## 2026-12-27 UTC — v1.6.8 audit, local findings
 
 [Report for 4a432a4](../docs/development/RELEASE_AUDIT_1.6.8.md). P1 F158 transient OUT recovery, F159 pulse before outstanding stop, F161 same-title app change with latched input (host model). P2 F160 cancelled rename during restoration, F162 stalled status, F163 overlapping settings writes. Review F164 shared stop retry budget and F165 aggregate diagnostics separately. No GitHub issue operations.
+
+## 2026-12-27 — local fixes after v1.6.8-experimental
+
+F158–F165 resolved on host. No GitHub issue operations. H-01/02/03/04/05/09/12 remain BLOCKED. PS5 NOT_RUN by owner request. [Resolution matrix](../docs/development/RELEASE_AUDIT_1.6.8.md) · [Test record](TEST_LOG.md#fix-158-165).

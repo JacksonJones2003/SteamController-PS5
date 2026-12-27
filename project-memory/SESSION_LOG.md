@@ -1716,3 +1716,7 @@ GitHub published [v1.6.8-experimental](https://github.com/MNeroba/SteamControlle
 ## 2026-12-27 UTC — v1.6.8 audit only
 
 Compared 4a432a4 with 06fa8d7 and reviewed four upstream repositories. [Report](../docs/development/RELEASE_AUDIT_1.6.8.md) and [evidence](TEST_LOG.md#recheck-168). No product changes, push, publication, console or radio work. When repairs are requested add the F158 and F159 failures to feedback_recovery and run `make -C tests build/test_usb_helpers && (cd tests && ./build/test_usb_helpers)`.
+
+## 2026-12-27 — local fixes after v1.6.8-experimental
+
+Implemented F161 in d99f417, USB and reporting in 48533c8, portal and browser coverage in 619ac7f. No publication or deployment. Next offline regression command from root is `make -C tests clean test && make -C tests sanitize && bash scripts/run_webui_browser.sh`. Hardware testing remains on hold. [Resolution matrix](../docs/development/RELEASE_AUDIT_1.6.8.md) · [Test record](TEST_LOG.md#fix-158-165).

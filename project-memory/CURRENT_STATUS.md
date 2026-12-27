@@ -1,5 +1,11 @@
 # Current — published v1.6.8-experimental (2026-12-27)
 
+## 2026-12-27 — local follow-up to 1.6.8
+
+F158–F165 implemented through `619ac7f192676c2f1bb1c833bcbefd2793111515`. [Resolution table](../docs/development/RELEASE_AUDIT_1.6.8.md) · [Verification](TEST_LOG.md#fix-158-165). Host, sanitizers, Chromium and SDK cross-build passed. No version, tag, remote or hardware changes. Earlier open items below describe the published source.
+
+Next offline check after any changes to `payload/sc2_haptics.c::sc2_haptic_service` or the portal — run `make -C tests clean test && make -C tests sanitize && bash scripts/run_webui_browser.sh`. Keep physical tests on hold. Stable release BLOCKED by the outstanding hardware evidence.
+
 ## 2026-12-27 — repeat audit of v1.6.8-experimental
 
 [Audit](../docs/development/RELEASE_AUDIT_1.6.8.md) · [Test record](TEST_LOG.md#recheck-168). The original F150–F157 checks passed. Three regressions F158–F160, three shared cases F161–F163 and two limitations F164–F165 remain for review. Physical testing is on hold. The published tag and product code are unchanged.

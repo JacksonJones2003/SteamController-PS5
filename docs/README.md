@@ -1,6 +1,6 @@
 # Documentation
 
-See the [v1.6.8 follow-up audit (Russian)](development/RELEASE_AUDIT_1.6.8.md) for the F150–F157 retest and findings F158–F165.
+See the [v1.6.8 follow-up audit (Russian)](development/RELEASE_AUDIT_1.6.8.md) for the F150–F157 retest, original F158–F165 findings and their local fixes after publication.
 
 The [v1.6.8-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.8-experimental) prerelease includes the fixes from the [v1.6.7 follow-up audit (Russian)](development/RELEASE_AUDIT_1.6.7.md). See the [changelog](../CHANGELOG.md) for user-facing changes and [release evidence](development/DEV_RELEASE.md) for verified downloads. Physical PS5 behavior remains unverified.
 

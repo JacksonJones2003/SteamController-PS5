@@ -1,5 +1,11 @@
 # Project memory — current continuation entry
 
+## 2026-12-27 — local follow-up to 1.6.8
+
+F158–F165 implemented through `619ac7f192676c2f1bb1c833bcbefd2793111515`. [Resolution table](../docs/development/RELEASE_AUDIT_1.6.8.md) · [Verification](TEST_LOG.md#fix-158-165). Host, sanitizers, Chromium and SDK cross-build passed. No version, tag, remote or hardware changes. Earlier open items below describe the published source.
+
+Next offline check after any changes to `payload/sc2_haptics.c::sc2_haptic_service` or the portal — run `make -C tests clean test && make -C tests sanitize && bash scripts/run_webui_browser.sh`. Keep physical tests on hold. Stable release BLOCKED by the outstanding hardware evidence.
+
 ## 2026-12-27 — audit of 4a432a4
 
 [Findings and pinned comparisons](../docs/development/RELEASE_AUDIT_1.6.8.md) and [host verification](TEST_LOG.md#recheck-168). F158–F160 are new. F161–F163 also reproduced on 06fa8d7. F164–F165 describe limits of multi-route feedback recovery and diagnostics. See [current status](CURRENT_STATUS.md) for the first offline regression test. Console work remains on hold.

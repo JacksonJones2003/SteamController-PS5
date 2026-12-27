@@ -619,3 +619,7 @@ Keep startup policy immutable. A single locked writer changes one persisted feat
 ## ADR-076 — title, feedback and editor transitions (2026-12-27)
 
 Treat a committed title change as an input boundary even with an identical profile. Keep the existing single USB reader. Coalesce levels and alternate due motor updates with short FIFO pulses, giving stops priority. Recheck motor version before retry and drain owned pending reports during teardown outside the queue lock with a shared deadline. Keep a draft across asynchronous profile changes. Require the existing canonical revision on portal deletion and compare under the writer lock. Share slow service status reads across timer ticks. [Comparison and host evidence](../docs/development/RELEASE_AUDIT_1.6.6.md).
+
+## ADR-077 — bounded retries and confirmation boundaries (2026-12-27)
+
+Preserve a working Auto fallback. On its failure let the next live demand probe OUT. Give each outstanding route a turn before pulses and cap retries at three rounds started within 200 ms. Keep the aggregate stop outcome independent of later transfers. Commit the observed app instance with its title. Confirm a deleted profile restore before applying a proposed name. Serialize service writes through fresh readback after an eight-second request deadline, including body reads. [Evidence and scope](TEST_LOG.md#fix-158-165).

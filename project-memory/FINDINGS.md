@@ -331,3 +331,7 @@ VERIFIED_CODE and VERIFIED_HOST_TEST on `26fe52555e843d1b9d698e3da6156dc7f8cfe39
 ## 2026-12-27 UTC — v1.6.8 follow-up evidence
 
 VERIFIED_CODE and VERIFIED_HOST_TEST for [4a432a4](https://github.com/MNeroba/SteamController-PS5/tree/4a432a408bc1657d95cf741be376162f63d4a247) compared with 06fa8d7. [F158–F165, source lines, impact and acceptance checks](../docs/development/RELEASE_AUDIT_1.6.8.md) and [commands](TEST_LOG.md#recheck-168). F158–F160 regress short effects, two-route stop priority and cancelled restoration. F161–F163 apply to both tags. F164–F165 describe stop retry and diagnostic limits. Physical effects remain HYPOTHESIS.
+
+## 2026-12-27 — local fixes after v1.6.8-experimental
+
+F158–F165 resolved in local source. Historical observations remain valid for the published tag. USB outcomes measure completed reports. Physical motor behavior and app identity remain unverified. [Resolution matrix](../docs/development/RELEASE_AUDIT_1.6.8.md) · [Test record](TEST_LOG.md#fix-158-165).
