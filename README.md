@@ -59,6 +59,8 @@ The host preview shows the current source. The four separate views highlight eve
 
 **No tile?** On the PS5 itself, open `http://127.0.0.1:8090/` in an available browser. You can use settings there or retry from **Settings & help → PS5 tile → Create tile on PS5**. Automatic registration requires the per-title installer. The optional global fallback requires separate confirmation and may register other staged applications.
 
+**Changes pending release** · [First-launch fixes](docs/development/FIRST_LAUNCH_AUDIT_1.6.11.md) add **Create Default** for a missing profile, let you save directly after typing a number, limit the wait for tile registration and refresh the phone address with **New code**. The download above remains v1.6.11-experimental.
+
 ### Edit from your phone
 
 With your PS5 and phone on the same trusted home network, open **On phone → Enable phone access** in the WebUI. Scan the QR code or enter the displayed IP address and port, then enter the two groups of four digits shown on the console. On your phone, select **Default** or another existing profile. Finish any numeric input, choose **Save changes** and wait for **Saved**. The payload reloads the active profile without a restart.

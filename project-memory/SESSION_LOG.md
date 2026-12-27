@@ -1778,3 +1778,7 @@ Compared published tags and replayed F187–F196 with additional timing and fail
 ## 2026-12-27 UTC — local fixes and first launch
 
 Fixed F197–F203 in 1d09004, 6af2f8f and d45cec6. Compared pinned upstream mechanisms, checked both ELF packages and ran the host-only first-launch flow on both sources. [Report and remaining issues](../docs/development/FIRST_LAUNCH_AUDIT_1.6.11.md) · [Test record](TEST_LOG.md#first-launch-1611). Clarified Quick start and loading steps. No push, release, version change or PS5 use.
+
+## 2026-12-27 UTC — F204–F207
+
+Implemented local console creation and one-tap numeric saves in 66f3f9d, bounded tile requests and network refresh in 1aa2b04. Compared pinned upstream mechanisms without importing code. Replayed first launch on Chromium and WebKit and updated the loading guide. [Evidence, failed attempts and limitations](TEST_LOG.md#fix-204-207). Next repeatable check is `bash scripts/run_webui_browser.sh`. No push, release, console or physical phone test.

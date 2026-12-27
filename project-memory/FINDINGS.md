@@ -389,3 +389,7 @@ F197–F203 resolved through d45cec69b36a74ae55db3f0af2006b56bd57ce06. [Fix evid
 | F205 | P2 | VERIFIED_HOST_TEST | WebKit loses the first Save click when a numeric field loses focus. |
 | F206 | P2 | VERIFIED_HOST_TEST | A stalled manual tile request has no UI deadline. |
 | F207 | P2 | VERIFIED_CODE | New code retains the previous network binding until access is stopped. |
+
+## 2026-12-27 UTC — F204–F207 closed locally
+
+VERIFIED_HOST_TEST at 1aa2b04. Missing Default can be explicitly created on the console, mobile numeric input preserves the first Save tap, manual tile requests stop waiting after eight seconds and New code re-evaluates the private listener. [Tests and negative results](TEST_LOG.md#fix-204-207). No hardware claim.

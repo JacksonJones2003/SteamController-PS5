@@ -229,3 +229,14 @@ Independent local implementations. No external code, assets or dependencies inco
 VERIFIED_CODE. The [F197–F203 comparison](development/RELEASE_AUDIT_1.6.11.md#сравнение-с-другими-проектами-на-github) records the exact GitHub revisions and line numbers. SWR informed discarding overlapping reads and revalidating. LibrePadPS5 informed status refresh. H2O informed separating storage failure from absence. React Router informed the precedence of a saved zero offset. PuckbridgePS5, octet and SDL informed the separation of sustained commands, stop delivery and timed effects. Local implementations use the existing profile store, HTTP handler, browser state and reader queue.
 
 The [first-launch comparison](development/FIRST_LAUNCH_AUDIT_1.6.11.md#сравнение-с-приложениями-других-авторов) records the Payload Manager, websrv, ftpsrv and PuckbridgePS5 asset and directory examples. No external code, assets or runtime dependencies incorporated. ZXing and Pillow were used only to read a QR code from a temporary host test.
+
+## F204 to F207
+
+VERIFIED_CODE, REFERENCE_ONLY. Independent implementations using existing project primitives. No external code or assets imported.
+
+| ID | Pinned GitHub source | Mechanism compared |
+|---|---|---|
+| F204 | [Django, query.py L936–959](https://github.com/django/django/blob/9e7cc2b628fe8fd3895986af9b7fc9525034c1b0/django/db/models/query.py#L936-L959) | Distinguish creation from a concurrent existing record. Use our profile store lock. |
+| F205 | [React, ReactDOMInput.js L121–132](https://github.com/facebook/react/blob/ae74234eae6ebd62f19190731278e20bc1c37d51/packages/react-dom-bindings/src/client/ReactDOMInput.js#L121-L132) | Compare numeric values before writing DOM state. |
+| F206 | [Ky, timeout.ts L8–33](https://github.com/sindresorhus/ky/blob/f9a9f3889752d033f06335868fc44877fca04953/source/utils/timeout.ts#L8-L33) | Bound the request, abort on expiry and clear the timer. |
+| F207 | [libuv, bsd-ifaddrs.c L37–127](https://github.com/libuv/libuv/blob/5152db2cbfeb5582e9c27c5ea1dba2cd9e10759b/src/unix/bsd-ifaddrs.c#L37-L127) | Re-enumerate active interfaces with their addresses and netmasks. Listener selection and QR handling are local policy. |

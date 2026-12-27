@@ -1,6 +1,6 @@
 # Documentation
 
-The [first-launch and phone audit (Russian)](development/FIRST_LAUNCH_AUDIT_1.6.11.md) covers the ELF contents, filesystem layout, Media registration, QR pairing and remaining F204–F207. The [loading guide](development/LOADING.md) includes first launch and restart steps.
+The [first-launch and phone audit (Russian)](development/FIRST_LAUNCH_AUDIT_1.6.11.md) covers the ELF contents, filesystem layout, Media registration, QR pairing and local fixes for F204–F207. The [loading guide](development/LOADING.md) includes first launch and restart steps.
 
 The [1.6.11 follow-up audit (Russian)](development/RELEASE_AUDIT_1.6.11.md) covers F197–F203 and their local fixes. The published ELF still contains the original behavior.
 

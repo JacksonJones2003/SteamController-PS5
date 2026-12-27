@@ -46,7 +46,9 @@ Stop the running payload and wait for its shutdown to finish. Verify and load th
 3. Open the tile on the PS5. The local page needs no pairing code. Select **Default**, edit a setting, choose **Save changes** and wait for **Saved**.
 4. After a reboot, run the ELF again before opening the tile. The tile launches the local settings page. It cannot start the controller service.
 
-**If the tile is missing**, open `http://127.0.0.1:8090/` in an available browser on the PS5 itself while the ELF is running. You can use that page directly. To retry registration, select **Settings & help → PS5 tile → Create tile on PS5**. The optional global installer may register other staged apps and requires a separate confirmation. If the result is unclear, check Media before making another request. A console without a registered tile or an available browser has no supported way to display the phone code.
+**If Default does not load**, choose **Retry loading** after resolving any storage error. In builds with [F204–F207](FIRST_LAUNCH_AUDIT_1.6.11.md), choose **Create Default** on the console if the file is missing. **Recover Default** is for a damaged file. The editor reloads the profile after a successful write. These changes are pending release.
+
+**If the tile is missing**, open `http://127.0.0.1:8090/` in an available browser on the PS5 itself while the ELF is running. You can use that page directly. To retry registration, select **Settings & help → PS5 tile → Create tile on PS5**. The optional global installer may register other staged apps and requires a separate confirmation. If the result is unclear, check Media before making another request. Builds with F206 stop waiting for a reply after eight seconds. Registration may still finish. A console without a registered tile or an available browser has no supported way to display the phone code.
 
 The console listener keeps its IPv4 loopback binding and Host/Origin validation. Other processes with console loopback access can use the local WebUI. Tile registration and console browser behavior remain unverified on physical hardware.
 
@@ -54,10 +56,10 @@ The console listener keeps its IPv4 loopback binding and Host/Origin validation.
 
 1. Put the phone and PS5 on the same trusted home network. On the PS5 WebUI, open **On phone** in the header and select **Enable phone access**.
 2. Scan the QR code or enter the displayed `http://IP:port/` address. Enter the two groups of four digits on your phone within five minutes. You can enter or paste them with or without the space.
-3. Select **Default** or another existing profile and edit your bindings. After typing a number, finish editing with Done or Enter. Choose **Save changes** and wait for **Saved**. Saving reloads the active profile. The setup window can be closed on PS5 while the phone remains paired.
+3. Select **Default** or another existing profile and edit your bindings. On v1.6.11-experimental, finish numeric input with Done or Enter. Builds with F205 allow saving directly after typing. Choose **Save changes** and wait for **Saved**. Saving reloads the active profile. The setup window can be closed on PS5 while the phone remains paired.
 4. Select **Turn off** on PS5 to revoke access. **New code** revokes the preceding session and starts a fresh one. Access also expires after one hour or when the payload stops.
 
-If the PS5 changes networks, choose **Turn off** and then **Enable phone access** to get the current address. **New code** alone keeps the existing address. Never enter the console’s 127.0.0.1 address on a phone.
+If the PS5 changes networks, connect both devices to the same network again. On v1.6.11-experimental, choose **Turn off** and then **Enable phone access**. In builds with F207, select **New code**. Scan the current QR code and enter the new digits. If the console cannot open a local address, check the network and enable phone access again. Never enter the console’s 127.0.0.1 address on a phone.
 
 The listener binds a specific local IPv4 address. Phone peers must be on its local subnet. Enrollment is single-use and limited to five attempts. The phone credential is held in memory and scoped to the paired address. Phone access uses unencrypted HTTP, so enable it on a trusted home network. PS5 system controls, logs, diagnostics, profile creation and deletion remain available from the console. A physical PS5-to-phone session is still unverified.
 
