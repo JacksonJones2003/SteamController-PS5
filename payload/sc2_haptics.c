@@ -26,6 +26,7 @@ void ghostpad_status_log(const char *fmt, ...);
 
 #define QN 8
 #define AUTO_REPROBE_MS 200
+#define EFFECT_START_WINDOW_MS 200
 #define STOP_RETRY_MS 50
 #define STOP_MAX_ROUNDS 3
 #define STOP_RETRY_WINDOW_MS 200
@@ -41,7 +42,7 @@ static unsigned n_err_logs;
 
 static uint16_t r_left = 0, r_right = 0;
 static int64_t  r_until = 0, r_next = 0;
-static int      r_active = 0;
+static int      r_active = 0, r_stop_pending, r_queued_ms;
 static uint64_t r_version;
 
 static int token_equal(slot_registry_token_t a, slot_registry_token_t b) {
@@ -57,7 +58,7 @@ static void clear_session_locked(void) {
     memset(q, 0, sizeof(q));
     r_left = r_right = 0;
     r_until = r_next = 0;
-    r_active = 0;
+    r_active = r_stop_pending = r_queued_ms = 0;
     ++r_version;
 }
 
@@ -135,19 +136,31 @@ void sc2_haptic_rumble_set(uint16_t left, uint16_t right) {
                           ((left || right) && r_until != INT64_MAX))) {
         ++r_version;
         r_left = left; r_right = right;
+        r_queued_ms = 0;
         if (left || right) { r_until = INT64_MAX; r_active = 1; r_next = 0; }
-        else r_until = 0;
+        else {
+            /* Preserve a zero even if a different level is queued before
+             * the reader gets its next turn. Only the reader knows where
+             * the previous report was actually accepted. */
+            r_stop_pending = 1;
+            r_until = 0;
+        }
     }
     pthread_mutex_unlock(&q_lock);
 }
 
 int sc2_haptic_rumble_for(uint16_t left, uint16_t right, int ms) {
+    if (ms <= 0 || !(left || right)) return -1;
     pthread_mutex_lock(&q_lock);
     int accepted = q_owner_valid;
     if (accepted) {
         r_left = left; r_right = right;
         ++r_version;
-        r_until = now_ms() + ms; r_next = 0; r_active = 1;
+        /* Notifications can wait for a bounded stop round. Count their
+         * duration from first dispatch, never from each refresh or retry. */
+        r_queued_ms = ms;
+        r_until = now_ms() + EFFECT_START_WINDOW_MS;
+        r_next = 0; r_active = 1;
     }
     pthread_mutex_unlock(&q_lock);
     return accepted ? 0 : -1;
@@ -312,7 +325,8 @@ static int send_report(sc2_haptic_io_t *io, usb_resources_t *resources,
     if (r != 0 && resources && resources->fd >= 0 && m == 3) {
         r = ctrl_report(resources->fd, iface, 3, b, n); used = 3;
     }
-    record_output(io, used, r);
+    int transfer = r;
+    record_output(io, used, transfer);
     r = io->result;
     pthread_mutex_lock(&log_lock);
     int should_log = m != last_method || r != 0;
@@ -323,8 +337,8 @@ static int send_report(sc2_haptic_io_t *io, usb_resources_t *resources,
     last_method = m;
     pthread_mutex_unlock(&log_lock);
     if (should_log)
-        LOG("haptics: method %d, sent via %d (OUT ep %s), report 0x%02x len %u, result %d\n",
-            m, used, out_opened ? "open" : "closed", b[0], n, r);
+        LOG("haptics: method %d, sent via %d (OUT ep %s), report 0x%02x len %u, transfer %d, overall %d\n",
+            m, used, out_opened ? "open" : "closed", b[0], n, transfer, r);
     return r;
 }
 
@@ -408,7 +422,14 @@ void sc2_haptic_service(sc2_haptic_io_t *io, slot_registry_token_t owner,
      * cancel the other destinations of an already started stop round. */
     int replace = draining && r_active && t < r_until && !untried &&
                   io->stop_routes == ROUTE(next_route);
-    if (draining && !replace) {
+    int crossing = r_stop_pending && r_active && t < r_until &&
+                   (io->stop_routes & ~ROUTE(next_route));
+    r_stop_pending = 0;
+    if (crossing && !draining) {
+        /* Start the zero round before sending a pulse or the new demand.
+         * Keep r_active so a still-live replacement can follow it. */
+        send = 1;
+    } else if (draining && !replace) {
         if (r_active && t >= r_until) r_active = 0;
         send = untried || t >= io->retry_stop_at;
     } else if (r_active && t >= r_until) {
@@ -416,6 +437,10 @@ void sc2_haptic_service(sc2_haptic_io_t *io, slot_registry_token_t owner,
         send = 1;
     } else if (r_active && t >= r_next && (method || t >= io->retry_motor_at) &&
                (replace || !(io->pulse_turn && q_head != q_tail))) {
+        if (r_queued_ms) {
+            r_until = t + r_queued_ms;
+            r_queued_ms = 0;
+        }
         left = r_left; right = r_right;
         r_next = t + 50;
         send = 1;

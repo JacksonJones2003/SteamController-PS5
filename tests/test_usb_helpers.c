@@ -2,6 +2,8 @@
 #include "sc2_haptics.h"
 #include "sc2_status.h"
 
+#include <time.h>
+#include <unistd.h>
 #include <stdarg.h>
 #include <errno.h>
 #include <limits.h>
@@ -364,6 +366,91 @@ static void mark_out(usb_resources_t *u, struct usb_fs_endpoint *eps, int status
     CHECK(usb_resources_note_transfer_complete(u,1)==0);
 }
 
+static int64_t test_ms=1000;
+int sc2_test_clock(clockid_t id, struct timespec *ts) {
+    (void)id;
+    ts->tv_sec=test_ms/1000;
+    ts->tv_nsec=(test_ms%1000)*1000000;
+    return 0;
+}
+
+static void feedback_boundaries(void) {
+    usb_session_ops_t ops=make_ops();
+    slot_registry_token_t owner={.generation=85};
+    enum { LOG_STOP, CROSS, SAME, WAIT, CANCEL, STALE };
+    for (int scenario=LOG_STOP;scenario<=STALE;scenario++) {
+        usb_resources_t u;
+        struct usb_fs_endpoint eps[2]={0};
+        sc2_haptic_io_t io={0};
+        init_session(&u,1);
+        CHECK(sc2_haptic_session_claim(owner));
+        async_fake=(fake_usb_t){.endpoint=&eps[1]};
+        ctrl_count=fail_ctrl=0;
+        sc2_status_set_haptic_method(scenario>=WAIT?2:0);
+        sc2_haptic_rumble_set(123,0);
+        sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+        if (scenario==LOG_STOP) {
+            mark_out(&u,eps,0);
+            async_fake.fail_start_once=1;
+            sc2_haptic_rumble_set(0,0);
+            FILE *capture=tmpfile();
+            int original=dup(STDERR_FILENO);
+            CHECK(capture && original>=0 && dup2(fileno(capture),STDERR_FILENO)>=0);
+            sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+            fflush(stderr);
+            CHECK(dup2(original,STDERR_FILENO)>=0);
+            close(original);
+            rewind(capture);
+            char line[256];
+            CHECK(fgets(line,sizeof(line),capture));
+            fclose(capture);
+            CHECK(ctrl_count==1 && !ctrl_level && io.result==-EIO);
+            CHECK(strstr(line,"via 2") && strstr(line,"transfer 0") && strstr(line,"overall -"));
+        } else if (scenario==CROSS || scenario==SAME) {
+            mark_out(&u,eps,EPIPE);
+            sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+            CHECK(ctrl_level==123);
+            test_ms+=scenario==CROSS?200:199;
+            sc2_haptic_rumble_set(0,0);
+            if (scenario==CROSS) CHECK(!sc2_haptic_tick());
+            sc2_haptic_rumble_set(3000,0);
+            sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+            if (scenario==CROSS) {
+                CHECK(!ctrl_level && !io.stop_routes && io.pending && io.bytes[0]==0x81);
+                mark_out(&u,eps,0);
+                sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+                CHECK(io.pending && (io.bytes[4] | io.bytes[5]<<8)==3000);
+            } else CHECK(ctrl_level==3000 && ctrl_count==2);
+        } else {
+            fail_ctrl=1;
+            sc2_haptic_rumble_set(0,0);
+            sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+            sc2_status_set_haptic_method(1);
+            CHECK(!sc2_haptic_rumble_for(0x8000,0,120));
+            int first=-1,last=-1,zero=-1;
+            for (int ms=16;ms<=288;ms+=16) {
+                test_ms+=16;
+                if (scenario==CANCEL && ms==48) sc2_haptic_rumble_set(0,0);
+                if (scenario==STALE && ms<224) continue;
+                sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+                if (!io.pending) continue;
+                if (io.stopping) zero=ms;
+                else {
+                    CHECK(io.bytes[5]==0x80);
+                    if (first<0) first=ms;
+                    last=ms;
+                }
+                mark_out(&u,eps,0);
+            }
+            /* At 272 ms the first zero goes to control, then OUT. */
+            if (scenario==WAIT) CHECK(first==144 && last==208 && zero==288);
+            else CHECK(first<0);
+        }
+        sc2_haptic_session_abandon(owner);
+    }
+    fail_ctrl=0;
+}
+
 static void feedback_edges(void) {
     usb_session_ops_t ops=make_ops();
     slot_registry_token_t owner={.generation=10};
@@ -637,6 +724,7 @@ int main(void) {
                        sizeof(report),"invalid-status",0,2,&fake)==-EPROTO);
     CHECK(resources.protocol_errors==1 && resources.active_transfers==0);
     CHECK(usb_session_cleanup(&resources,&ops,&fake)==0);
+    feedback_boundaries();
     feedback_cases();
     feedback_recovery();
     feedback_edges();
