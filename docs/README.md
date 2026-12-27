@@ -1,12 +1,8 @@
 # Documentation
 
-[Console and mobile WebUI review (Russian)](development/WEBUI_AUDIT_1.6.8.md) covers F166–F176 and their verified local fixes after the 1.6.8 prerelease.
+The [v1.6.9-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.9-experimental) prerelease includes the fixes from the [v1.6.8 follow-up audit (Russian)](development/RELEASE_AUDIT_1.6.8.md) covering F158–F165 and the [console and mobile WebUI review (Russian)](development/WEBUI_AUDIT_1.6.8.md) covering F166–F176. See the [changelog](../CHANGELOG.md) for user-facing changes and [release evidence](development/DEV_RELEASE.md) for verified downloads. Physical PS5 behavior remains unverified.
 
-See the [v1.6.8 follow-up audit (Russian)](development/RELEASE_AUDIT_1.6.8.md) for the F150–F157 retest, original F158–F165 findings and their local fixes after publication.
-
-The [v1.6.8-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.8-experimental) prerelease includes the fixes from the [v1.6.7 follow-up audit (Russian)](development/RELEASE_AUDIT_1.6.7.md). See the [changelog](../CHANGELOG.md) for user-facing changes and [release evidence](development/DEV_RELEASE.md) for verified downloads. Physical PS5 behavior remains unverified.
-
-Earlier reports include the [v1.6.6 regression audit (Russian)](development/RELEASE_AUDIT_1.6.6.md), the [earlier release audit (Russian)](development/RELEASE_AUDIT_2026-12-27.md) and the [Issue #12 audit](development/ISSUE12_REGRESSION_AUDIT_2026-12-01.md).
+Earlier reports include the [v1.6.7 follow-up audit (Russian)](development/RELEASE_AUDIT_1.6.7.md), the [v1.6.6 regression audit (Russian)](development/RELEASE_AUDIT_1.6.6.md), the [earlier release audit (Russian)](development/RELEASE_AUDIT_2026-12-27.md) and the [Issue #12 audit](development/ISSUE12_REGRESSION_AUDIT_2026-12-01.md).
 
 Start with the [project overview](../README.md) and [current status](../project-memory/CURRENT_STATUS.md). [Loading](development/LOADING.md), [build](BUILDING.md), [tile](development/SETTINGS_TILE.md) and [VDA/storage checklist](development/VDA_PENDING.md) describe the current version. Dated reviews and archived specifications retain the versions and results they actually reviewed.
 

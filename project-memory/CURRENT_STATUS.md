@@ -1,4 +1,10 @@
-# Current — published v1.6.8-experimental (2026-12-27)
+# Current — published v1.6.9-experimental (2026-12-27)
+
+GitHub published [v1.6.9-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.9-experimental) at 2026-12-27T11:16:03Z from `ce91470d3961132165224712ca805ffb643ddfe1` through [DEV workflow 52099871550](https://github.com/MNeroba/SteamController-PS5/actions/runs/52099871550). The tag resolves to that commit. All seven downloads match their GitHub digests. The single ELF is 2,355,360 bytes with SHA-256 `c0947be593ded3cd46c56fbd3734fe6d46c210b8e9e4bf6e2c44d4567e9c8952`. The checksum file, Payload Manager metadata, embedded version and source SHA match.
+
+F158–F176 are included. For the next source change, run `make -C tests clean test && make -C tests sanitize && python3 payload/gen_html.py && bash scripts/run_webui_browser.sh`. Keep physical console testing on hold. Stable release remains blocked by hardware gates.
+
+## Previous work on 1.6.8
 
 ## 2026-12-27 — WebUI F166–F176 implemented locally
 
