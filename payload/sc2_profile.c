@@ -669,6 +669,7 @@ static pthread_mutex_t g_sel_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_t g_watch_thread;
 static int g_watch_thread_started;
 static char g_title_name[GC_GAME_NAME_MAX] = "";
+static int g_lock_fallback;
 static char g_active_name[48] = "Default";
 static char g_title[SC2_ID_MAX + 1]    = "";
 static int g_app, g_applied_app; /* Confirmed title instances, under g_sel_lock. */
@@ -758,6 +759,7 @@ static void apply_selection(int force) {
         if (!profile_for_title(title, want)) strcpy(want, "default");
         loaded = sc2_store_load(want, &p);
     }
+    int fallback = locked && loaded;
     if (loaded && strcmp(want, "default")) {
         strcpy(want, "default");
         loaded = sc2_store_load(want, &p);
@@ -799,12 +801,16 @@ static void apply_selection(int force) {
     pthread_mutex_unlock(&g_act_lock);
     g_applied_app = g_app;
     strcpy(g_applied_title, title);
+    int fallback_changed = fallback != g_lock_fallback;
+    g_lock_fallback = fallback;
     strcpy(g_selected, want);
     snprintf(g_active_name, sizeof(g_active_name), "%s", p.name);
     pthread_mutex_unlock(&g_sel_lock);
 
-    if (!changed && force != 2) { LOG("sc2: profile '%s' (%s) reloaded\n", want, p.name); return; }
-    if (locked)
+    if (!changed && !fallback_changed && force != 2) { LOG("sc2: profile '%s' (%s) reloaded\n", want, p.name); return; }
+    if (fallback)
+        notifyf("SteamController-PS5: locked profile unavailable, using %s", p.name);
+    else if (locked)
         notifyf("SteamController-PS5: \"%s\" profile locked", p.name);
     else if (strcmp(want, "default")) {
         if (!tname[0] || !strcmp(tname, p.name))
@@ -870,10 +876,17 @@ void sc2_select_edit_target(char *id_out) {
     strcpy(id_out, title);
 }
 
-void sc2_select_status(char *title, char *active, char *ovr) {
+int sc2_select_snapshot(char *title, char *active, char *ovr, char *name, size_t size) {
     pthread_mutex_lock(&g_sel_lock);
     strcpy(title, g_title); strcpy(active, g_selected); strcpy(ovr, g_override);
+    if (name && size) snprintf(name, size, "%s", g_active_name);
+    int fallback = g_lock_fallback;
     pthread_mutex_unlock(&g_sel_lock);
+    return fallback;
+}
+
+void sc2_select_status(char *title, char *active, char *ovr) {
+    sc2_select_snapshot(title, active, ovr, NULL, 0);
 }
 
 static void poll_title(void) {

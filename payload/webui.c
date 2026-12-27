@@ -522,9 +522,8 @@ static void dispatch(int fd, const webui_http_request_t *request_ptr, char *body
         sc2_status_snapshot(&runtime);
         char t[SC2_ID_MAX+1], a[SC2_ID_MAX+1], ov[SC2_ID_MAX+1];
         char tn[GC_GAME_NAME_MAX], pn[48];
-        sc2_select_status(t, a, ov);
+        int fallback = sc2_select_snapshot(t, a, ov, pn, sizeof(pn));
         sc2_select_title_name(tn, sizeof(tn));
-        sc2_select_active_name(pn, sizeof(pn));
         char out[2048]; sb_t sb; webui_json_writer_init(&sb, out, sizeof(out));
         sb_put(&sb, "{\"title\":"); json_str(&sb, t);
         sb_put(&sb, ",\"title_name\":"); json_str(&sb, tn);
@@ -537,6 +536,7 @@ static void dispatch(int fd, const webui_http_request_t *request_ptr, char *body
             return;
         }
         sb_put(&sb, ",\"override\":"); json_str(&sb, ov);
+        sb_printf(&sb, ",\"lock_fallback\":%d", fallback);
         sb_printf(&sb, ",\"inputs\":%u,\"connected\":%d,\"menu\":%d,\"haptics\":%d,\"paused\":%d",
                   (unsigned)runtime.live_inputs, runtime.live_connected, sc2_menu_is_open(), runtime.haptic_available, sc2_pause_is_active());
         sb_printf(&sb, ",\"battery\":%d,\"charging\":%d",

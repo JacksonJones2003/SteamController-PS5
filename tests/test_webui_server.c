@@ -70,7 +70,7 @@ void sc2_gyro_status(sc2_gyro_status_t *s) { memset(s,0,sizeof(*s)); }
 int sc2_haptic_pulse(int p,uint16_t a,uint16_t b,uint16_t c) { (void)p;(void)a;(void)b;(void)c; return haptic_enqueue_result; }
 int sc2_haptic_tick(void) { return 0; }
 int sc2_haptic_rumble_for(uint16_t l,uint16_t r,int ms) { (void)l;(void)r;(void)ms; return haptic_enqueue_result; }
-void sc2_select_status(char *t,char *a,char *o) { *t=0;strcpy(a,"default");*o=0; }
+int sc2_select_snapshot(char *t,char *a,char *o,char *name,size_t n) { *t=0;strcpy(a,"default");*o=0;if(n)*name=0;return 0; }
 void sc2_select_title_name(char *o,size_t n) { if(n)*o=0; }
 void sc2_select_active_name(char *o,size_t n) { if(n)*o=0; }
 int sc2_store_valid_id(const char *id) { return strlen(id)==32||!strcmp(id,"default")||!strcmp(id,"game"); }
@@ -366,7 +366,7 @@ int main(void) {
     sc2_status_set_haptic_method(0);
     sc2_status_haptic_result(1,0,-1);
     assert(request("GET /api/status HTTP/1.1\r\nHost: localhost\r\n\r\n",out,sizeof(out))==200);
-    assert(strstr(out,"\"stop\":-1"));
+    assert(strstr(out,"\"stop\":-1") && strstr(out,"\"lock_fallback\":0"));
     assert(strstr(out,"\"method\":0") && strstr(out,"\"via\":1"));
     haptic_enqueue_result = -1;
     assert(request("POST /api/haptic?kind=left HTTP/1.1\r\nHost: localhost\r\nOrigin: http://localhost\r\nContent-Length: 0\r\n\r\n",out,sizeof(out))==503);

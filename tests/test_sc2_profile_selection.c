@@ -69,6 +69,11 @@ static void *select_new_override(void *opaque) {
     return NULL;
 }
 
+static char notice[256];
+static void capture_notice(const char *text) {
+    snprintf(notice,sizeof(notice),"%s",text);
+}
+
 int main(void) {
     sc2_profile_t old_profile, new_profile, active;
     char title[SC2_ID_MAX + 1], selected[SC2_ID_MAX + 1];
@@ -197,6 +202,25 @@ int main(void) {
     sc2_profile_test_poll();
     sc2_active_get_versioned(&active,&after);
     CHECK(first!=after); /* app change is conclusive even without its ID */
+    /* A damaged locked file can recover without changing the preference. */
+    sc2_notify_fn=capture_notice;
+    sc2_select_override("old");
+    FILE *broken=fopen(SC2_DIR "/old.ini","w");
+    CHECK(broken && fputs("name=partial",broken)>=0 && !fclose(broken));
+    sc2_select_reload();
+    sc2_select_status(title,selected,override_id);
+    CHECK(!strcmp(selected,"default") && !strcmp(override_id,"old"));
+    char applied[48];
+    CHECK(sc2_select_snapshot(title,selected,override_id,applied,sizeof(applied))==1);
+    CHECK(!strcmp(applied,new_profile.name));
+    CHECK(strstr(notice,"unavailable") && !strstr(notice,"profile locked"));
+    CHECK(!sc2_store_save("old",&old_profile));
+    sc2_select_reload();
+    sc2_select_status(title,selected,override_id);
+    CHECK(!strcmp(selected,"old") && !strcmp(override_id,"old") && strstr(notice,"profile locked"));
+    CHECK(!sc2_select_snapshot(title,selected,override_id,applied,sizeof(applied)));
+    CHECK(!strcmp(applied,old_profile.name));
+    sc2_notify_fn=NULL;
     printf("Steam profile selection concurrency: %d checks passed\n", checks);
     return 0;
 }

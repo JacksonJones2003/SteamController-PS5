@@ -120,6 +120,9 @@ void sc2_store_list(void (*cb)(const char *id, const char *name, void *u), void 
 /* Selection state */
 void sc2_select_override(const char *id);     /* "" = automatic */
 void sc2_select_reload(void);                 /* re-read active file after a save */
+/* Same three ID buffers as select_status. Copy the active display name
+ * under the same lock. Return 1 when the locked selection could not load. */
+int sc2_select_snapshot(char *title, char *active, char *override_id, char *name, size_t size);
 void sc2_select_status(char *title, char *active, char *override_id); /* each SC2_ID_MAX+1 */
 void sc2_select_start(void);                  /* starts title-watch thread */
 int  sc2_select_stop(void);                   /* joins title-watch thread */
