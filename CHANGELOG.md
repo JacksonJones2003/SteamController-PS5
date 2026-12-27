@@ -2,6 +2,24 @@
 
 DEV entries describe software and build verification. They do not establish physical PS5 compatibility. The dev.1–dev.9 and v1.0.0-experimental.1/.2 GitHub releases and tags were removed during the 1.0.0 Experimental consolidation; the entries below remain historical records and their assets are archived outside the repository.
 
+## v1.6.8-experimental
+
+2026-12-27 · Experimental release following the v1.6.7 audit. Physical PS5 testing remains pending.
+
+### Bug Fixes
+
+- Auto now sends the latest vibration level over the control channel when USB interrupt output keeps failing during a changing effect.
+- A single missed game ID lookup no longer clears Toggle bindings while the same application is running.
+- Game Hooks cancels a stalled status request after eight seconds and retries on the next poll. A late response cannot overwrite newer settings.
+- The profile selector keeps showing the profile you are editing after repeated list failures, including when you save a new copy.
+- USB cleanup reports an unconfirmed motor stop if an earlier transfer could not be cancelled. Failed stop commands get limited retries during the active session.
+- If Default fails to load after deletion, the editor marks the old profile as deleted, disables repeated deletion and offers a retry.
+
+### New Features / Improvements
+
+- Changing vibration methods now keeps track of every channel that accepted an effect so each can receive a stop command.
+- You can restore a local draft edited during deletion after confirming the action, provided the profile ID is still free. Reload open settings pages after updating.
+
 ## v1.6.7-experimental
 
 2026-12-27 · Experimental release following the v1.6.6 regression audit. Physical PS5 testing remains pending.

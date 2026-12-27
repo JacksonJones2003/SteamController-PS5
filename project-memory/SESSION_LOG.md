@@ -1704,3 +1704,7 @@ Compared 06fa8d7 to 93c04c4 and checked four external projects. Main 75b18f8 dif
 ## 2026-12-27 UTC — F150–F157 fixes
 
 Local commits f52f73b (title watcher), d3232cb (USB recovery and route tracking), 8e982e3 (WebUI reads and drafts), 26fe525 (unconfirmed stop status). [Test results](TEST_LOG.md#fixes-150-157) and [technical report](../docs/development/RELEASE_AUDIT_1.6.7.md). No external push, release, version bump or physical tests. Next offline repeat from the repository root is `make -C tests clean test && make -C tests sanitize && python3 payload/gen_html.py && bash scripts/run_webui_browser.sh`. Keep physical checks on hold.
+
+## 2026-12-27 UTC — v1.6.8-experimental preparation
+
+Owner requested a new experimental release after successful CI. This candidate includes the F150–F157 work through 26fe525. Check all push workflows on the exact versioned source and run the manual DEV workflow from main with that full SHA. Verify the published tag, seven files and single ELF before recording publication. No PS5 testing.
