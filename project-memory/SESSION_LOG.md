@@ -1810,3 +1810,7 @@ GitHub published [v1.7.0-experimental](https://github.com/MNeroba/SteamControlle
 ## 2026-12-27 UTC — Dependabot and 1.7.0 readiness
 
 Kept the weekly GitHub Actions maintenance schedule. [Five prior updates](../docs/development/CI_ACTIONS.md) were integrated before the history consolidation. The four retired branches only proposed CI changes. GitHub reported pull requests disabled, Dependabot alerts enabled and automatic security fixes disabled. No repository setting changed. [Readiness evidence](TEST_LOG.md#readiness-170). Next meaningful verification depends on owner approval for hardware testing and the exact installed firmware, console model and loader. Keep testing on hold.
+
+## 2026-12-27 UTC — monthly Dependabot checks and release freeze
+
+The owner retained Dependabot and changed the GitHub Actions version check from weekly to monthly. The release candidate stays at v1.7.0-experimental until real PS5 testing. No new release or hardware session was requested.

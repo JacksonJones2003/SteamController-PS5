@@ -1,5 +1,9 @@
 # Project memory — current continuation entry
 
+## 2026-12-27 — hold v1.7.0-experimental for physical testing
+
+The owner selected the published build as the hardware test candidate. Keep the payload and release fixed pending physical PS5 results. [Current status](CURRENT_STATUS.md) · [Verification](TEST_LOG.md#freeze-170).
+
 ## 2026-12-27 — v1.7.0-experimental published
 
 GitHub published [v1.7.0-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.7.0-experimental) at 2026-12-27T14:20:04Z from `7678bce27aff2a5578363fabeff05e49284c1631` through [DEV workflow 52121397801](https://github.com/MNeroba/SteamController-PS5/actions/runs/52121397801). The tag resolves to that commit. All seven downloads match their GitHub digests. The single ELF is 2,375,064 bytes with SHA-256 `61135711603ed1d1c70d7112dd5e5ac5fcb875062c82b7ef797c29e78141ea46`. The checksum file, Payload Manager metadata, embedded version and source SHA match.
