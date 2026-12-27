@@ -75,7 +75,7 @@ async (page) => {
     await tv.evaluate(()=>{
       const timer=window.setTimeout,original=window.fetch;
       window.setTimeout=(fn,ms,...args)=>timer(fn,ms===8000?180:ms,...args);
-      window.hold='list';window.writes=0;window.toggles=0;window.reads=0;
+      window.baseFetch=original;window.hold='list';window.writes=0;window.toggles=0;window.reads=0;
       const stall=signal=>new Promise((resolve,reject)=>signal?.addEventListener('abort',
         ()=>reject(new DOMException('timeout','AbortError')),{once:true}));
       window.fetch=async(path,opt={})=>{
@@ -120,6 +120,52 @@ async (page) => {
     await tv.waitForFunction(()=>window.reads>=2&&!$('#phoneStart').disabled,null,{timeout:2500});
     check(await tv.evaluate(()=>window.toggles===1&&$('#phoneState').hidden),
       'phone setup timeout releases controls and refreshes without retrying POST');
+    await tv.locator('#phoneDialog form button').click();
+    // Timeout after the write committed, then lose the first verification GET.
+    await tv.evaluate(async()=>{
+      window.fetch=window.baseFetch;
+      await load('default',true,false);
+      window.fetch=async(path,opt={})=>{
+        if(!path.startsWith('/api/profile?'))return baseFetch(path,opt);
+        if(opt.method==='POST'){await (await baseFetch(path,opt)).text();throw new DOMException('timeout','AbortError')}
+        throw new DOMException('timeout','AbortError')
+      };
+      setSl('DEADZONE',24);await saveCurrent();setSl('DEADZONE',27);
+      window.fetch=baseFetch;await saveCurrent(undefined,true);
+    });
+    check(await tv.evaluate(()=>cur.DEADZONE==='27'&&parse(saved).DEADZONE==='24'&&isDirty()&&
+      !saveUnconfirmed&&$('#conflict').hidden&&$('#checkSave').hidden),'check confirms only submitted values and preserves newer edits');
+    check(await tv.evaluate(()=>saveCurrent()),'next save uses the confirmed revision');
+    check(await tv.evaluate(async()=>{
+      window.fetch=async(path,opt={})=>{
+        const res=await baseFetch(path,opt);
+        if(opt.method==='POST'){await res.text();throw new DOMException('timeout','AbortError')}
+        return res;
+      };
+      cur=mergeImportedProfile(cur,{DEADZONE:'99',LONG_MS:'00170'});render();
+      const ok=await saveCurrent();window.fetch=baseFetch;
+      return ok&&cur.DEADZONE==='40'&&cur.LONG_MS==='170'&&!isDirty()&&$('#conflict').hidden;
+    }),'lost reply compares canonical imported numbers without rounding valid timing');
+    check(await tv.evaluate(()=>{
+      const previous=status;status={active:'default',active_name:'Default',override:'PPSA00001'};renderNow();
+      const text=$('#nowBadge').textContent;status=previous;renderNow();
+      return text.includes('Default')&&text.includes('Browser fixture')&&!text.includes('Locked: Default');
+    }),'unreadable locked profile distinguishes the requested profile and the fallback');
+    await tv.evaluate(()=>{
+      window.stalls=[];
+      window.fetch=(path,opt={})=>{
+        if(opt.method!=='POST')return baseFetch(path,opt);
+        stalls.push([path,!!opt.signal]);
+        return new Promise((resolve,reject)=>opt.signal?.addEventListener('abort',()=>reject(new DOMException('timeout','AbortError'))))
+      };
+      const names=['deadlineCopy','Copy'];window.prompt=()=>names.shift();
+      $('#dup').click();$('#mode').value='PPSA00001';$('#mode').dispatchEvent(new Event('change'));
+      $('#pauseBtn').click();
+    });
+    await tv.waitForFunction(()=>stalls.length===3);
+    check(await tv.evaluate(()=>stalls.every(x=>x[1])),'pause, override and duplicate cover the response with a deadline');
+    await tv.waitForFunction(()=>!modeBusy&&!pauseBusy&&!$('#pauseBtn').disabled&&$('#mode').value==='default',null,{timeout:3500});
+    check(await tv.evaluate(()=>stalls.length===3&&!$('#mode').disabled),'timeout reconciles pause and override without replay');
     await consoleTab.close();
     await page.request.post('http://127.0.0.1:8765/api/profile?id=default',{data:base});
   }
@@ -240,6 +286,17 @@ async (page) => {
       const top=$('#sec-gyro').getBoundingClientRect().top;
       return top>=$('nav.sub').getBoundingClientRect().bottom&&top<innerHeight-30;
     }),'reloading a gyro link keeps the heading below the mobile header');
+    await phone.setViewportSize({width:844,height:390});await phone.reload();
+    await phone.waitForFunction(()=>saved!==''&&$('#conn').textContent==='Controller connected');
+    check(await phone.evaluate(()=>{
+      const top=$('#sec-gyro').getBoundingClientRect().top;
+      return top>=$('nav.sub').getBoundingClientRect().bottom&&top<innerHeight-30;
+    }),'rotation and reload restore the section instead of stale portrait pixels');
+    await phone.evaluate(()=>{goSec('gyro',true);scrollTo(0,0)});
+    await phone.waitForFunction(()=>location.hash.endsWith('/buttons'),null,{timeout:1900});
+    check(await phone.evaluate(()=>$('#tab-remap nav.sub [aria-current=true]').dataset.sec==='buttons'),
+      'early manual scroll reconciles hash and highlight without a second event');
+    await phone.setViewportSize({width:390,height:844});
     await phone.locator('button[data-sec=buttons]').tap();
     await phone.locator('#steamStage svg:not([hidden]) .ctl[data-k="A"]').tap();
     await phone.locator('#clear').tap();
@@ -253,6 +310,11 @@ async (page) => {
     await phone.locator('#phonePin').fill(pin);await phone.locator('#phonePairForm button').tap();
     await phone.waitForFunction(()=>saved!==''&&profiles.length>0&&cur.A==='CIRCLE',null,{timeout:3500});
     check(await phone.evaluate(()=>$('#loadError').hidden&&$('#listError').hidden),'cold re-pair loads the profile and list');
+    paired=false;await phone.locator('#phonePair[open]').waitFor();
+    await page.request.post('http://127.0.0.1:8765/api/profile?id=default',{data:'DEADZONE=12\n'});
+    await phone.locator('#phonePin').fill(pin);await phone.locator('#phonePairForm button').tap();
+    await phone.waitForFunction(()=>cur.DEADZONE==='12'&&!$('#phonePair').open,null,{timeout:3500});
+    check(await phone.evaluate(()=>!isDirty()&&parse(saved).DEADZONE==='12'),'re-pair refreshes a clean editor and revision');
     await phone.evaluate(()=>{cur.DEADZONE='26';render()});
     paired=false;await phone.locator('#phonePair[open]').waitFor();
     await phone.locator('#phonePin').fill(pin);await phone.locator('#phonePairForm button').tap();
