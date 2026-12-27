@@ -280,7 +280,7 @@ static void feedback_recovery(void) {
             CHECK(u.active_transfers==2 && async_fake.stop_calls==1 && ctrl_count==1 && !ctrl_level);
             sc2_status_snapshot_t status;
             sc2_status_snapshot(&status);
-            CHECK(io.stop_required && status.haptic_last_err!=0);
+            CHECK(io.stop_required && status.haptic_last_stop==-1 && status.haptic_last_err==0);
             continue;
         }
         eps[1].aFrames=1;
@@ -452,6 +452,85 @@ static void feedback_edges(void) {
           after.haptic_failed==before.haptic_failed);
 }
 
+static void feedback_interleave(void) {
+    usb_session_ops_t ops=make_ops();
+    slot_registry_token_t owner={.generation=77};
+    for (int scenario=0;scenario<3;scenario++) {
+        usb_resources_t u;
+        struct usb_fs_endpoint eps[2]={0};
+        sc2_haptic_io_t io={0};
+        init_session(&u,1);
+        CHECK(sc2_haptic_session_claim(owner));
+        async_fake=(fake_usb_t){.endpoint=&eps[1],.completed={1,1,1,1}};
+        ctrl_count=fail_ctrl=0;
+        sc2_status_set_haptic_method(0);
+        if (scenario==2) {
+            /* Changing levels must not bypass repeated dual-failure backoff. */
+            fail_ctrl=1;
+            for (int i=0;i<30;i++) {
+                sc2_haptic_rumble_set(1000+i,0);
+                sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+                if (io.pending) mark_out(&u,eps,EPIPE);
+                if (i==3) {
+                    CHECK(io.dual_failures==2 && io.retry_motor_at>0);
+                    io.retry_motor_at=INT64_MAX; /* freeze between probes */
+                }
+            }
+            CHECK(async_fake.start_calls==2 && ctrl_count==2);
+            for (int retry=3;retry<=5;retry++) {
+                io.retry_motor_at=0;
+                sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+                CHECK(io.pending && (io.bytes[4] | io.bytes[5]<<8)==1029);
+                mark_out(&u,eps,EPIPE);
+                sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+                CHECK(io.dual_failures==(retry<4 ? 3u : 4u) && io.retry_motor_at>0);
+                sc2_haptic_rumble_set(1028,0);
+                sc2_haptic_rumble_set(1029,0);
+            }
+            fail_ctrl=0;
+            sc2_haptic_rumble_set(0,0);
+            sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+            CHECK(io.pending && io.stopping);
+        } else {
+            sc2_haptic_rumble_set(123,0);
+            sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+            mark_out(&u,eps,0);
+            if (!scenario) {
+                sc2_haptic_rumble_set(124,0);
+                sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+                mark_out(&u,eps,EPIPE);
+                sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+                CHECK(ctrl_level==124 && !sc2_haptic_tick());
+            }
+            sc2_status_snapshot_t before,after;
+            sc2_status_snapshot(&before);
+            sc2_haptic_rumble_set(0,0);
+            sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+            if (!scenario) {
+                CHECK(!io.pending && !ctrl_level && ctrl_count==2);
+                sc2_haptic_rumble_set(3000,0);
+                sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+                CHECK(io.pending && io.stopping && io.bytes[0]==0x80);
+                mark_out(&u,eps,0);
+                sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+                CHECK(io.pending && io.bytes[0]==0x81);
+                mark_out(&u,eps,0);
+                sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+                CHECK(ctrl_level==3000);
+            } else {
+                CHECK(io.pending && io.stopping);
+                mark_out(&u,eps,EPIPE);
+                sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+                sc2_status_snapshot(&after);
+                CHECK(io.stop_required && after.haptic_last_stop==-1);
+                CHECK(after.haptic_last_via==2 && after.haptic_last_err==0);
+                CHECK(after.haptic_failed==before.haptic_failed+1 && after.haptic_sent==before.haptic_sent+2);
+            }
+        }
+        sc2_haptic_session_abandon(owner);
+    }
+}
+
 int main(void) {
     usb_resources_t resources;
     usb_session_ops_t ops = make_ops();
@@ -561,6 +640,7 @@ int main(void) {
     feedback_cases();
     feedback_recovery();
     feedback_edges();
+    feedback_interleave();
     printf("USB OUT session checks passed (%d checks)\n", checks);
     return 0;
 }

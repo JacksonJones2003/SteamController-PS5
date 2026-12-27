@@ -200,3 +200,15 @@ Design comparison only. Independent local implementations, including F160 and F1
 | F169–F172 | [LibrePadPS5 api.js:1–18](https://github.com/arwebSE/LibrePadPS5/blob/aab1a4e95fe8602f26573f25560ca9794f5b6dea/web/src/lib/api.js#L1), [useDashboard.js:40–50](https://github.com/arwebSE/LibrePadPS5/blob/aab1a4e95fe8602f26573f25560ca9794f5b6dea/web/src/composables/useDashboard.js#L40), GPLv3 | Limit request and body lifetime, serialize changes and read back state. |
 
 Independent local implementations. No external code, libraries or assets incorporated. Profile readiness, pairing display and text for the reduced mobile status follow this project's contracts.
+
+## 2026-12-27 · F177–F186 design comparisons
+
+| Area | Pinned public source | Application |
+|---|---|---|
+| F177–F178 | [octet v2.2.0, src/main.c 263–275](https://github.com/sub0x00001/octet/blob/354649b081daa451c7d4c9aa9111b3c98a3996b7/src/main.c#L263-L275) | Bounded service after zero. Per-route obligations and USB outcome accounting are local. |
+| F179–F181 | [TanStack Query, mutation.ts 344–384](https://github.com/TanStack/query/blob/227d97631abefcf48f7f1df575e10e4d3fc36ca4/packages/query-core/src/mutation.ts#L344-L384) | Associate the result with submitted variables. Use local canonical numeric bounds and profile revisions. |
+| F182–F183 | [LibrePadPS5 v1.1.6, api.js 1–20](https://github.com/arwebSE/LibrePadPS5/blob/aab1a4e95fe8602f26573f25560ca9794f5b6dea/web/src/lib/api.js#L1-L20) | Keep the request deadline through the body. Reconcile state separately from the requested value. |
+| F184–F185 | [Vue Router, router.ts 1119–1133](https://github.com/vuejs/router/blob/4a7a9514aee5783920f284739514ed081a1537d2/packages/router/src/router.ts#L1119-L1133) and [Bootstrap, scrollspy.js 163–197](https://github.com/twbs/bootstrap/blob/6e1f75f420f68e1d52733b8e407fc7c3766c9dba/js/src/scrollspy.js#L163-L197) | Resolve the current destination after layout and reconcile visible content with the active link. |
+| F186 | [TanStack Query, retryer.ts 83–89](https://github.com/TanStack/query/blob/227d97631abefcf48f7f1df575e10e4d3fc36ca4/packages/query-core/src/retryer.ts#L83-L89) | Capped increasing delay. The millisecond limits, immediate first probe and stop exemption are project choices. |
+
+Independent implementations. No third-party code or dependencies added.

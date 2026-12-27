@@ -43,6 +43,8 @@ int sc2_haptic_remote_values(const uint8_t *setting, size_t length,
 typedef struct {
     uint32_t pending;
     int64_t deadline, probe_out_at, retry_stop_at, retry_stop_until;
+    int64_t retry_motor_at;
+    unsigned dual_failures;
     /* Successful motor destinations still owed a zero. Pulses never
      * consume this state. Attempt each route before retrying a failure. */
     unsigned stop_routes, attempted_routes, stop_rounds;
