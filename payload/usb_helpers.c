@@ -26,14 +26,12 @@ static int stop_after_error(usb_resources_t *resources,
     return -primary_error;
 }
 
-int usb_send_out(usb_resources_t *resources, const usb_session_ops_t *ops,
+int usb_begin_out(usb_resources_t *resources, const usb_session_ops_t *ops,
                  struct usb_fs_endpoint *endpoint, uint8_t endpoint_index,
                  const uint8_t *data, uint32_t length, const char *tag,
-                 uint32_t poll_interval_us, uint32_t max_polls,
                  void *context) {
     if (!resources || !ops || !endpoint || !data || length == 0 || length > USB_RESOURCES_FRAME_CAPACITY ||
-        endpoint_index >= USB_RESOURCES_MAX_ENDPOINTS || max_polls == 0 ||
-        poll_interval_us > 1000000u) {
+        endpoint_index >= USB_RESOURCES_MAX_ENDPOINTS) {
         errno = EINVAL;
         return -EINVAL;
     }
@@ -69,6 +67,26 @@ int usb_send_out(usb_resources_t *resources, const usb_session_ops_t *ops,
                                 saved_errno, context);
     }
 
+    return 0;
+}
+
+int usb_out_result(usb_resources_t *resources, const struct usb_fs_endpoint *endpoint,
+                   uint32_t length) {
+    if (!resources || !endpoint) return -EINVAL;
+    if (usb_completed_frame_valid(endpoint, length) && endpoint->pLength[0] == length) return 0;
+    usb_session_note_error(resources, EPROTO);
+    return endpoint->status > 0 && endpoint->status <= INT_MAX-1000
+        ? -1000 - endpoint->status : -EPROTO;
+}
+
+int usb_send_out(usb_resources_t *resources, const usb_session_ops_t *ops,
+                 struct usb_fs_endpoint *endpoint, uint8_t endpoint_index,
+                 const uint8_t *data, uint32_t length, const char *tag,
+                 uint32_t poll_interval_us, uint32_t max_polls,
+                 void *context) {
+    if (!max_polls || poll_interval_us > 1000000u) { errno = EINVAL; return -EINVAL; }
+    int result = usb_begin_out(resources, ops, endpoint, endpoint_index, data, length, tag, context);
+    if (result) return result;
     for (uint32_t poll = 0; poll < max_polls; poll++) {
         struct usb_fs_complete complete;
         memset(&complete, 0, sizeof(complete));
@@ -77,12 +95,7 @@ int usb_send_out(usb_resources_t *resources, const usb_session_ops_t *ops,
                                                &complete,
                                                &completed_endpoint, context);
         if (result == USB_SESSION_OK) {
-            if (!usb_completed_frame_valid(endpoint, length) || endpoint->pLength[0] != length) {
-                usb_session_note_error(resources, EPROTO);
-                return endpoint->status > 0 && endpoint->status <= INT_MAX-1000
-                    ? -1000 - endpoint->status : -EPROTO;
-            }
-            return 0;
+            return usb_out_result(resources, endpoint, length);
         }
         if (result == USB_SESSION_COMPLETED_OTHER || result == USB_SESSION_CANCELLED_COMPLETION) continue;
 

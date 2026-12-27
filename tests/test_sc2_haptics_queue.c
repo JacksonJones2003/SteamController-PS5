@@ -88,7 +88,7 @@ void sc2_status_haptic_result(int via, int error) { (void)via; (void)error; }
 
 static void *run_service(void *opaque) {
     worker_t *worker = opaque;
-    sc2_haptic_service(worker->owner, &worker->resources, NULL, NULL, 1, 0,
+    sc2_haptic_service(&(sc2_haptic_io_t){0}, worker->owner, &worker->resources, NULL, NULL, 1, 0,
                        worker->fd == 1 ? 0 : 2);
     return NULL;
 }
@@ -106,7 +106,7 @@ static void *run_stress(void *opaque) {
         sched_yield();
     for (int i = 0; i < 2000; ++i) {
         sc2_haptic_pulse(SC2_PAD_LEFT, 400, 100, 1);
-        sc2_haptic_service(worker->owner, &worker->resources, NULL, NULL, 1, 0,
+        sc2_haptic_service(&(sc2_haptic_io_t){0}, worker->owner, &worker->resources, NULL, NULL, 1, 0,
                            worker->fd == 3 ? 1 : 2);
     }
     return NULL;
@@ -167,11 +167,11 @@ int main(void) {
     sc2_haptic_pulse(SC2_PAD_LEFT, 400, 100, 1);
     usb_resources_t one_call;
     init_fake_resources(&one_call, 5);
-    sc2_haptic_service(session_a, &one_call, NULL, NULL, 1, 0, 100);
+    sc2_haptic_service(&(sc2_haptic_io_t){0}, session_a, &one_call, NULL, NULL, 1, 0, 100);
     CHECK(atomic_load(&over_limit_extra_reports) == SC2_HAP_MAX_OUT);
     sc2_haptic_pulse(SC2_PAD_LEFT, 400, 100, 1);
     init_fake_resources(&one_call, 6);
-    sc2_haptic_service(session_a, &one_call, NULL, NULL, 1, 0, -10);
+    sc2_haptic_service(&(sc2_haptic_io_t){0}, session_a, &one_call, NULL, NULL, 1, 0, -10);
     CHECK(atomic_load(&negative_extra_reports) == 0);
 
     /* A non-owner service call must not drain the sole owner's queue. */
@@ -179,11 +179,11 @@ int main(void) {
     CHECK(pthread_create(&a, NULL, enqueue_from_process_producer, NULL) == 0);
     CHECK(pthread_join(a, NULL) == 0);
     init_fake_resources(&one_call, 12);
-    sc2_haptic_service(session_b, &one_call, NULL, NULL, 1, 0, 0);
+    sc2_haptic_service(&(sc2_haptic_io_t){0}, session_b, &one_call, NULL, NULL, 1, 0, 0);
     CHECK(atomic_load(&session_b_primary_reports) == 0);
     CHECK(atomic_load(&session_a_primary_reports) == 0);
     init_fake_resources(&one_call, 11);
-    sc2_haptic_service(session_a, &one_call, NULL, NULL, 1, 0, 0);
+    sc2_haptic_service(&(sc2_haptic_io_t){0}, session_a, &one_call, NULL, NULL, 1, 0, 0);
     CHECK(atomic_load(&session_a_primary_reports) == 1);
 
     /* Teardown clears queued output and rumble before another generation can
@@ -199,7 +199,7 @@ int main(void) {
     sc2_haptic_session_abandon(session_a);
     CHECK(sc2_haptic_session_is_owner(session_b));
     init_fake_resources(&one_call, 12);
-    sc2_haptic_service(session_b, &one_call, NULL, NULL, 1, 0, 0);
+    sc2_haptic_service(&(sc2_haptic_io_t){0}, session_b, &one_call, NULL, NULL, 1, 0, 0);
     CHECK(atomic_load(&session_b_primary_reports) == 0);
     init_fake_resources(&one_call, -1);
     CHECK(sc2_haptic_session_release(session_b, &one_call, NULL, NULL,
@@ -211,14 +211,14 @@ int main(void) {
     init_fake_resources(&one_call, 20);
     sc2_haptic_pulse(SC2_PAD_LEFT, 400, 100, 1);
     replenish_queue = 1;
-    sc2_haptic_service(session_a, &one_call, NULL, NULL, 1, 0, 0);
+    sc2_haptic_service(&(sc2_haptic_io_t){0}, session_a, &one_call, NULL, NULL, 1, 0, 0);
     CHECK(replenished_reports == 1);
     CHECK(pulse_sides_count == 1 && pulse_sides[0] == 1); /* Wire left. */
     replenish_queue = 0;
-    sc2_haptic_service(session_a, &one_call, NULL, NULL, 1, 0, 0);
+    sc2_haptic_service(&(sc2_haptic_io_t){0}, session_a, &one_call, NULL, NULL, 1, 0, 0);
     CHECK(replenished_reports == 2);
     CHECK(pulse_sides_count == 2 && pulse_sides[1] == 0); /* Wire right. */
-    sc2_haptic_service(session_a, &one_call, NULL, NULL, 1, 0, 0);
+    sc2_haptic_service(&(sc2_haptic_io_t){0}, session_a, &one_call, NULL, NULL, 1, 0, 0);
     CHECK(replenished_reports == 2);
 
     /* A bounded pulse batch must still service a rumble stop in the same
@@ -227,13 +227,13 @@ int main(void) {
     sc2_haptic_pulse(SC2_PAD_RIGHT, 400, 100, 1);
     sc2_haptic_rumble_set(0x4000, 0x4000);
     sc2_haptic_rumble_set(0, 0);
-    sc2_haptic_service(session_a, &one_call, NULL, NULL, 1, 0, 0);
+    sc2_haptic_service(&(sc2_haptic_io_t){0}, session_a, &one_call, NULL, NULL, 1, 0, 0);
     CHECK(replenished_reports == 4);
     CHECK(pulse_sides_count == 3 && pulse_sides[2] == 1);
     CHECK(sc2_haptic_session_release(session_a, &one_call, NULL, NULL,
                                      1, 0, 0));
     CHECK(sc2_haptic_session_claim(session_b));
-    sc2_haptic_service(session_b, &one_call, NULL, NULL, 1, 0, 0);
+    sc2_haptic_service(&(sc2_haptic_io_t){0}, session_b, &one_call, NULL, NULL, 1, 0, 0);
     CHECK(replenished_reports == 4); /* Old-generation pulse was discarded. */
     sc2_haptic_session_abandon(session_b);
 

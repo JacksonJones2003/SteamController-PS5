@@ -1404,6 +1404,7 @@ static void *usb_hid_thread(void *arg) {
     slot_registry_token_t slot_token = targ->slot_token;
     sc2_assignment_token_t assignment_token = targ->assignment_token;
     usb_session_state_t session;
+    sc2_haptic_io_t feedback_io = {0};
     memset(&session, 0, sizeof(session));
     session.bind_ok = targ->bind_ok;
     session.last_vdi_ret = -1;
@@ -1794,9 +1795,6 @@ main_loop: ;
                  * off. Reports are still read to catch the resume / Steam button. */
                 game_hooks_feed(NULL, 0);
                 if(arm_input_transfer(&usb_resources,eps,buf,buffers,lengths)!=0)goto reinit;
-                sc2_haptic_service(slot_token, &usb_resources,
-                    &g_usb_session_ops, eps, out_opened, sc2_iface, sc2_n_out);
-                sc2_gyro_service(fd, sc2_iface);
                 if (slot_virtual_ready(slot_token)) {
                     ScePadData rel; memset(&rel, 0, sizeof(rel));
                     rel.leftStick.x = rel.leftStick.y = rel.rightStick.x = rel.rightStick.y = 128;
@@ -1834,9 +1832,6 @@ main_loop: ;
                 if (injected) game_hooks_feed(&pad, sc2_link);
                 else if (!sc2_link) game_hooks_feed(NULL, 0);
                 if(arm_input_transfer(&usb_resources,eps,buf,buffers,lengths)!=0)goto reinit;
-                sc2_haptic_service(slot_token, &usb_resources,
-                    &g_usb_session_ops, eps, out_opened, sc2_iface, sc2_n_out);
-                sc2_gyro_service(fd, sc2_iface);
                 if (was && !sc2_link) {
                     ScePadData lost; memset(&lost, 0, sizeof(lost));
                     lost.leftStick.x = lost.leftStick.y = 128;
@@ -1892,6 +1887,14 @@ main_loop: ;
             }
             inject_pad(slot_token, slot, &session, &pad, report_valid && sc2_link);
         }
+        if (pid == PID_SC2_PUCK || pid == PID_SC2_WIRED) {
+            runtime_remote_setting_stop_if_inactive(sc2_link && !sc2_parked && !sc2_pause_is_active(),
+                &session.remote_active, sc2_haptic_rumble_set);
+            sc2_haptic_service(&feedback_io, slot_token, &usb_resources,
+                &g_usb_session_ops, eps, out_opened, sc2_iface, sc2_n_out);
+            if (feedback_io.restart) goto reinit;
+            sc2_gyro_service(fd, sc2_iface);
+        }
     }
 
 reinit:
@@ -1919,6 +1922,7 @@ exit_slot:
         slot_registry_entry_t owned;
         if (slot_registry_snapshot(&g_slots, slot_token, &owned) == SLOT_REGISTRY_OK && owned.virtual_ready)
             (void)neutralize_vda_handle(owned.virtual_handle);
+        if (feedback_io.pending) sc2_status_haptic_result(feedback_io.method == 4 ? 4 : 1, -ECANCELED);
         (void)sc2_haptic_session_release(slot_token, haptics_ready ? &usb_resources : NULL,
             &g_usb_session_ops, eps, out_opened, sc2_iface, sc2_n_out);
     }

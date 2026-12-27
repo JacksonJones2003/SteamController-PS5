@@ -7,6 +7,14 @@
 
 #include "usb_session.h"
 
+/* Start only. The IN loop owns COMPLETE and preserves unrelated completions.
+ * After taking the corresponding completion, validate it with usb_out_result. */
+int usb_begin_out(usb_resources_t *resources, const usb_session_ops_t *ops,
+                  struct usb_fs_endpoint *endpoint, uint8_t endpoint_index,
+                  const uint8_t *data, uint32_t length, const char *tag, void *context);
+int usb_out_result(usb_resources_t *resources, const struct usb_fs_endpoint *endpoint,
+                   uint32_t length);
+
 /* Send one interrupt-OUT transfer through the owning session. COMPLETE may
  * report another endpoint first; its state is updated and polling continues.
  * A failed STOP stays owned so usb_session_cleanup() can retry it. */

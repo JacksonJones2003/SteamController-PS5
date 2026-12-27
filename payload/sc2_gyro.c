@@ -17,7 +17,7 @@
 #endif
 
 #include "sc2_gyro.h"
-#include "runtime_control.h"
+
 #include <stdio.h>
 #include <string.h>
 #include <errno.h>
@@ -327,29 +327,23 @@ int sc2_gyro_is_moving(void) {
 /* ── IMU on/off ───────────────────────────────────────────────────────── */
 
 static int send_setting(int fd, int iface, uint8_t reg, uint16_t val) {
-    int r = -1;
-    for (int tries = 0; tries < 3; tries++) {
-        uint8_t buf[64]; memset(buf, 0, sizeof(buf));
-        buf[0] = REPORT_ID_FEATURE;
-        buf[1] = ID_SET_SETTINGS; buf[2] = 3;
-        buf[3] = reg; buf[4] = (uint8_t)val; buf[5] = (uint8_t)(val >> 8);
-        struct usb_ctl_request req; memset(&req, 0, sizeof(req));
-        req.ucr_data = buf;
-        req.ucr_request.bmRequestType = 0x21;
-        req.ucr_request.bRequest      = 0x09;                     /* SET_REPORT */
-        USETW(req.ucr_request.wValue,  (uint16_t)((3 << 8) | REPORT_ID_FEATURE));
-        USETW(req.ucr_request.wIndex,  iface);
-        USETW(req.ucr_request.wLength, sizeof(buf));
-        r = ioctl(fd, USB_DO_REQUEST, &req) == 0 ? 0 : -errno;
-        if (r != -EPIPE) break;                    /* wireless sometimes stalls once */
-        runtime_sleep_ms(20);
-    }
-    return r;
+    uint8_t buf[64]; memset(buf, 0, sizeof(buf));
+    buf[0] = REPORT_ID_FEATURE;
+    buf[1] = ID_SET_SETTINGS; buf[2] = 3;
+    buf[3] = reg; buf[4] = (uint8_t)val; buf[5] = (uint8_t)(val >> 8);
+    struct usb_ctl_request req; memset(&req, 0, sizeof(req));
+    req.ucr_data = buf;
+    req.ucr_request.bmRequestType = 0x21;
+    req.ucr_request.bRequest      = 0x09;                     /* SET_REPORT */
+    USETW(req.ucr_request.wValue,  (uint16_t)((3 << 8) | REPORT_ID_FEATURE));
+    USETW(req.ucr_request.wIndex,  iface);
+    USETW(req.ucr_request.wLength, sizeof(buf));
+    return ioctl(fd, USB_DO_REQUEST, &req) == 0 ? 0 : -errno;
 }
 
 void sc2_gyro_service(int fd, int iface) {
     static int64_t next_try = 0;
-    static int tries = 0, sent_on = 0;
+    static int tries = 0, sent_on = 0, stalls = 0;
     pthread_mutex_lock(&g_service_lock);
     int64_t t = now_ms();
     pthread_mutex_lock(&g_state_lock);
@@ -360,15 +354,28 @@ void sc2_gyro_service(int fd, int iface) {
     if (wanted && !alive) {
         if (t < next_try) { pthread_mutex_unlock(&g_service_lock); return; }
         int r = send_setting(fd, iface, SETTING_IMU_MODE, IMU_RAW_ACCEL | IMU_RAW_GYRO);
+        if (r == -EPIPE && stalls++ < 2) {
+            next_try = t + 20;
+            pthread_mutex_unlock(&g_service_lock);
+            return;
+        }
+        stalls = 0;
         tries++; sent_on = 1;
         next_try = t + (tries < 5 ? 1000 : 10000);
         if (tries <= 3 || tries % 30 == 0)
             LOG("gyro: enabling IMU (iface %d, try %d) → %d\n", iface, tries, r);
     } else if (wanted && alive) {
         if (tries) LOG("gyro: IMU streaming\n");
-        tries = 0; next_try = 0;
+        stalls = tries = 0; next_try = 0;
     } else if (!wanted && sent_on) {               /* gyro and motion both off: save battery */
+        if (stalls && t < next_try) { pthread_mutex_unlock(&g_service_lock); return; }
         int r = send_setting(fd, iface, SETTING_IMU_MODE, 0);
+        if (r == -EPIPE && stalls++ < 2) {
+            next_try = t + 20;
+            pthread_mutex_unlock(&g_service_lock);
+            return;
+        }
+        stalls = 0;
         LOG("gyro: IMU off → %d\n", r);
         sent_on = 0; tries = 0; next_try = 0;
     }

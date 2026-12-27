@@ -38,7 +38,16 @@ void sc2_haptic_session_abandon(slot_registry_token_t owner);
 int sc2_haptic_remote_values(const uint8_t *setting, size_t length,
                              uint16_t *left, uint16_t *right);
 
-void sc2_haptic_service(slot_registry_token_t owner,
+/* One logical OUT report in flight, including optional broadcast endpoints.
+ * Private to one USB reader and initialized to zero for each session. */
+typedef struct {
+    uint32_t pending;
+    int64_t deadline;
+    uint8_t bytes[12], length;
+    int method, result, restart;
+} sc2_haptic_io_t;
+
+void sc2_haptic_service(sc2_haptic_io_t *io, slot_registry_token_t owner,
                         usb_resources_t *resources,
                         const usb_session_ops_t *ops,
                         struct usb_fs_endpoint *eps, int out_opened,

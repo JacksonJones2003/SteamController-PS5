@@ -33,7 +33,6 @@ static slot_registry_token_t q_owner;
 static int q_owner_valid;
 static int last_method = -1;
 static unsigned n_err_logs;
-static int logged_fail, logged_ok;
 
 static uint16_t r_left = 0, r_right = 0;
 static int64_t  r_until = 0, r_next = 0;
@@ -159,41 +158,57 @@ static int ctrl_report(int fd, int iface, int type, const uint8_t *b, uint8_t n)
 /* Interrupt OUT on any opened FS endpoint index */
 #ifdef SC2_HAPTICS_TEST
 int sc2_haptics_test_send_out(int fd, int idx, const uint8_t *data, uint32_t len);
-static int send_out_idx(usb_resources_t *resources,
+static int send_out_idx(sc2_haptic_io_t *io, usb_resources_t *resources,
                         const usb_session_ops_t *ops,
                         struct usb_fs_endpoint *eps, int idx,
                         const uint8_t *data, uint32_t len) {
+    (void)io;
     (void)ops;
     (void)eps;
     if (!resources) return -1;
     return sc2_haptics_test_send_out(resources->fd, idx, data, len);
 }
 #else
-static int send_out_idx(usb_resources_t *resources,
+static int send_out_idx(sc2_haptic_io_t *io, usb_resources_t *resources,
                         const usb_session_ops_t *ops,
                         struct usb_fs_endpoint *eps, int idx,
                         const uint8_t *data, uint32_t len) {
     if (!resources || !ops || !eps || idx < 0 ||
         idx >= USB_RESOURCES_MAX_ENDPOINTS)
         return -EINVAL;
+    if (io) {
+        int result = usb_begin_out(resources, ops, &eps[idx], (uint8_t)idx,
+                                   data, len, "SC2 haptic", NULL);
+        if (!result) io->pending |= UINT32_C(1) << idx;
+        return result;
+    }
+    /* Only the final stop during teardown may wait, after neutralization. */
     return usb_send_out(resources, ops, &eps[idx], (uint8_t)idx, data, len,
                         "SC2 haptic", 10000, 20, NULL);
 }
 #endif
 
-static int send_report(usb_resources_t *resources,
+static int send_report(sc2_haptic_io_t *io, usb_resources_t *resources,
                        const usb_session_ops_t *ops,
                        struct usb_fs_endpoint *eps, int out_opened, int iface,
                        int n_extra, const uint8_t *b, uint8_t n) {
     int m = sc2_status_haptic_method(), r = -1, used = 0;
-    if ((m == 0 || m == 1) && out_opened) { r = send_out_idx(resources, ops, eps, 1, b, n); used = 1; }
+    if ((m == 0 || m == 1) && out_opened) { r = send_out_idx(io, resources, ops, eps, 1, b, n); used = 1; }
     if (m == 4) {
-        used = 4; r = out_opened ? send_out_idx(resources, ops, eps, 1, b, n) : -1;
+        used = 4; r = out_opened ? send_out_idx(io, resources, ops, eps, 1, b, n) : -1;
         for (int k = 0; k < n_extra; k++) {
-            int rk = send_out_idx(resources, ops, eps, 2 + k, b, n);
+            int rk = send_out_idx(io, resources, ops, eps, 2 + k, b, n);
             LOG("haptics: broadcast OUT index %d → %d\n", 2 + k, rk);
             if (rk == 0) r = 0;
         }
+    }
+    if (io && io->pending) {
+        io->deadline = now_ms() + 200;
+        io->method = m;
+        io->result = -EIO;
+        io->length = n;
+        memcpy(io->bytes, b, n);
+        return 0;
     }
     if (r != 0 && resources && resources->fd >= 0 &&
         (m == 0 || m == 2)) { r = ctrl_report(resources->fd, iface, 2, b, n); used = 2; }
@@ -237,7 +252,7 @@ int sc2_haptic_session_release(slot_registry_token_t owner,
     uint8_t report[STEAM_HAPTIC_RUMBLE_SIZE];
     int n = steam_feedback_encode_rumble(report, sizeof(report), 0, 0);
     if (n <= 0) return 0;
-    return send_report(resources, ops, eps, out_opened, iface, n_extra, report,
+    return send_report(NULL, resources, ops, eps, out_opened, iface, n_extra, report,
                        (uint8_t)n) == 0;
 }
 
@@ -249,7 +264,39 @@ int sc2_haptic_remote_values(const uint8_t *setting, size_t length,
     return 0;
 }
 
-void sc2_haptic_service(slot_registry_token_t owner,
+/* No polling here. The regular IN loop records other completions even
+ * when they arrive first. All endpoints share one absolute deadline. */
+static int finish_output(sc2_haptic_io_t *io, usb_resources_t *resources,
+                         const usb_session_ops_t *ops, struct usb_fs_endpoint *eps,
+                         int iface) {
+    if (!io->pending) return 0;
+    int expired = now_ms() >= io->deadline;
+    for (int i = 1; i <= 1 + SC2_HAP_MAX_OUT; ++i) {
+        uint32_t bit = UINT32_C(1) << i;
+        if (!(io->pending & bit)) continue;
+        int result;
+        if (usb_resources_take_completion(resources, i) == USB_RESOURCES_OK) {
+            result = usb_out_result(resources, &eps[i], io->length);
+        } else if (expired) {
+            usb_session_note_error(resources, ETIMEDOUT);
+            usb_session_stop_transfer(resources, ops, i, NULL);
+            io->restart = 1; /* cleanup retries any failed STOP */
+            result = -ETIMEDOUT;
+        } else continue;
+        if (io->result != 0) io->result = result;
+        io->pending &= ~bit;
+    }
+    if (io->pending) return 1;
+    int via = io->method == 4 ? 4 : 1;
+    if (io->method == 0 && io->result && !expired) {
+        via = 2;
+        io->result = ctrl_report(resources->fd, iface, 2, io->bytes, io->length);
+    }
+    sc2_status_haptic_result(via, io->result);
+    return expired || via == 2;
+}
+
+void sc2_haptic_service(sc2_haptic_io_t *io, slot_registry_token_t owner,
                         usb_resources_t *resources,
                         const usb_session_ops_t *ops,
                         struct usb_fs_endpoint *eps, int out_opened,
@@ -257,45 +304,34 @@ void sc2_haptic_service(slot_registry_token_t owner,
     if (!resources || resources->fd < 0) return;
     if (n_extra < 0) n_extra = 0;
     if (n_extra > SC2_HAP_MAX_OUT) n_extra = SC2_HAP_MAX_OUT;
-    uint8_t b[12]; uint8_t n = 0;
+    if (!io || !sc2_haptic_session_is_owner(owner)) return;
+    if (finish_output(io, resources, ops, eps, iface)) return;
 
-    /* This runs in the input reader. Even a small queue can drain forever
-     * when another thread refills it during USB output. Send at most one
-     * queued pulse per input cycle, retaining FIFO order and leaving room for
-     * the due rumble refresh/stop below. USB transfer deadlines still apply. */
+    /* Prioritize a due refresh/stop over pulses. Never dequeue a second
+     * report while the first is still owned by USB. */
+    uint8_t b[12];
+    int64_t t = now_ms();
+    int send = 0;
+    uint16_t left = 0, right = 0;
     pthread_mutex_lock(&q_lock);
     if (!is_owner_locked(owner)) { pthread_mutex_unlock(&q_lock); return; }
-    if (q_head != q_tail) {
+    if (r_active) {
+        if (t >= r_until) { r_active = 0; send = 1; }
+        else if (t >= r_next) { left = r_left; right = r_right; r_next = t + 50; send = 1; }
+    }
+    pthread_mutex_unlock(&q_lock);
+    if (send) {
+        steam_feedback_encode_rumble(b, sizeof(b), left, right);
+        send_report(io, resources, ops, eps, out_opened, iface, n_extra, b,
+                    STEAM_HAPTIC_RUMBLE_SIZE);
+        if (io->pending || now_ms() - t >= 2) return;
+    }
+    uint8_t n = 0;
+    pthread_mutex_lock(&q_lock);
+    if (is_owner_locked(owner) && q_head != q_tail) {
         memcpy(b, q[q_head].b, q[q_head].n); n = q[q_head].n;
         q_head = (q_head + 1) % QN;
     }
     pthread_mutex_unlock(&q_lock);
-
-    if (n) {
-        int r = send_report(resources, ops, eps, out_opened, iface, n_extra, b, n);
-        pthread_mutex_lock(&log_lock);
-        int log_failure = r && !logged_fail;
-        int log_success = !r && !logged_ok;
-        if (log_failure) logged_fail = 1;
-        if (log_success) logged_ok = 1;
-        pthread_mutex_unlock(&log_lock);
-        if (log_failure) LOG("haptics: send 0x%02x failed (%d)\n", b[0], r);
-        if (log_success) LOG("haptics: working (%s)\n", out_opened ? "interrupt OUT" : "SET_REPORT");
-    }
-
-    /* rumble refresh */
-    pthread_mutex_lock(&q_lock);
-    if (!is_owner_locked(owner)) { pthread_mutex_unlock(&q_lock); return; }
-    int64_t t = now_ms();
-    int send = 0; uint16_t l = 0, r = 0;
-    if (r_active) {
-        if (t >= r_until)     { r_active = 0; send = 1; }       /* stop */
-        else if (t >= r_next) { l = r_left; r = r_right; r_next = t + 50; send = 1; }
-    }
-    pthread_mutex_unlock(&q_lock);
-    if (send) {
-        steam_feedback_encode_rumble(b, sizeof(b), l, r);
-        send_report(resources, ops, eps, out_opened, iface, n_extra, b,
-                    STEAM_HAPTIC_RUMBLE_SIZE);
-}
+    if (n) send_report(io, resources, ops, eps, out_opened, iface, n_extra, b, n);
 }

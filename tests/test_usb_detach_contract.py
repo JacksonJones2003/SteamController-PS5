@@ -23,6 +23,14 @@ class UsbDetachContract(unittest.TestCase):
         self.assertLess(mapped, detached)
         self.assertIn("goto exit_slot;", worker[matched:mapped])
 
+    def test_feedback_runs_after_injection_and_release(self):
+        worker = MAIN[MAIN.index("static void *usb_hid_thread("):MAIN.index("reinit:", MAIN.index("static void *usb_hid_thread("))]
+        self.assertIn("&lost, 0)", worker)
+        self.assertIn("&rel, 0)", worker)
+        for service in ("sc2_haptic_service(", "sc2_gyro_service("):
+            self.assertEqual(worker.count(service), 1)
+            self.assertGreater(worker.index(service), worker.rindex("inject_pad("))
+
     def test_first_input_buffer_starts_neutral_before_any_usb_start(self):
         self.assertIn("uint8_t  buf[64] = {0};", MAIN)
 

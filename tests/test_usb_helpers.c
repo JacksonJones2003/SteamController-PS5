@@ -1,4 +1,6 @@
 #include "usb_helpers.h"
+#include "sc2_haptics.h"
+#include "sc2_status.h"
 
 #include <errno.h>
 #include <limits.h>
@@ -34,8 +36,9 @@ typedef struct {
     const void *observed_buffer;
 } fake_usb_t;
 
+static fake_usb_t async_fake;
 static int fake_start(int fd, void *configuration, void *opaque) {
-    fake_usb_t *fake = opaque;
+    fake_usb_t *fake = opaque ? opaque : &async_fake;
     CHECK(fd == 42 && configuration != NULL);
     uint8_t endpoint = ((struct usb_fs_start *)configuration)->ep_index;
     CHECK(endpoint == 1 || endpoint == 2);
@@ -51,7 +54,7 @@ static int fake_start(int fd, void *configuration, void *opaque) {
 
 static int fake_complete(int fd, void *configuration,
                          uint8_t *completed_endpoint_index, void *opaque) {
-    fake_usb_t *fake = opaque;
+    fake_usb_t *fake = opaque ? opaque : &async_fake;
     CHECK(fd == 42 && configuration != NULL &&
           completed_endpoint_index != NULL);
     fake->complete_calls++;
@@ -76,7 +79,7 @@ static int fake_complete(int fd, void *configuration,
 }
 
 static int fake_stop(int fd, uint8_t endpoint, void *opaque) {
-    fake_usb_t *fake = opaque;
+    fake_usb_t *fake = opaque ? opaque : &async_fake;
     CHECK(fd == 42 && endpoint == 1);
     fake->stop_calls++;
     if (fake->fail_stop_once) {
@@ -140,6 +143,55 @@ int main(void) {
     fake_usb_t fake = {0};
     init_session(&resources, 2);
     fake.endpoint = &endpoints[1];
+    /* OUT does not call COMPLETE. The input owner consumes IN immediately,
+     * then preserves the eventual OUT completion until its owner takes it. */
+    CHECK(usb_begin_out(&resources,&ops,&endpoints[1],1,report,sizeof(report),"async",&fake)==0);
+    CHECK(fake.complete_calls==0 && resources.active_transfers==2);
+    CHECK(usb_resources_note_endpoint_open(&resources,0)==0);
+    CHECK(usb_resources_note_transfer_start(&resources,0)==0);
+    struct usb_fs_complete packet={0};
+    uint8_t which=0;
+    fake.completed[0]=0;
+    fake.completed[1]=1;
+    CHECK(usb_session_complete_transfer(&resources,&ops,0,&packet,&which,&fake)==USB_SESSION_OK);
+    CHECK(which==0 && resources.active_transfers==2);
+    CHECK(usb_resources_note_transfer_start(&resources,0)==0);
+    CHECK(usb_session_complete_transfer(&resources,&ops,0,&packet,&which,&fake)==USB_SESSION_COMPLETED_OTHER);
+    CHECK(which==1 && usb_resources_take_completion(&resources,1)==USB_RESOURCES_OK);
+    CHECK(usb_out_result(&resources,&endpoints[1],sizeof(report))==0);
+    CHECK(fake.complete_calls==2 && resources.active_transfers==1);
+    fake=(fake_usb_t){.endpoint=&endpoints[1]};
+    init_session(&resources, 2);
+    sc2_haptic_io_t io = {0};
+    slot_registry_token_t owner = {.generation=1};
+    CHECK(sc2_haptic_session_claim(owner));
+    sc2_status_set_haptic_method(4);
+    CHECK(sc2_haptic_tick()==0);
+    sc2_haptic_service(&io,owner,&resources,&ops,endpoints,1,0,1);
+    CHECK(io.pending==6 && async_fake.start_calls==2 && !async_fake.complete_calls);
+    CHECK(sc2_haptic_tick()==0);
+    sc2_haptic_service(&io,owner,&resources,&ops,endpoints,1,0,1);
+    CHECK(io.pending==6 && async_fake.start_calls==2 && !async_fake.complete_calls);
+    endpoints[2].aFrames=1;
+    CHECK(usb_resources_note_transfer_complete(&resources,2)==0);
+    sc2_haptic_service(&io,owner,&resources,&ops,endpoints,1,0,1);
+    CHECK(io.pending==2 && !async_fake.complete_calls);
+    endpoints[1].aFrames=1;
+    CHECK(usb_resources_note_transfer_complete(&resources,1)==0);
+    sc2_status_set_haptic_method(1);
+    sc2_haptic_service(&io,owner,&resources,&ops,endpoints,1,0,1);
+    sc2_status_snapshot_t snapshot;
+    sc2_status_snapshot(&snapshot);
+    CHECK(snapshot.haptic_sent==1 && snapshot.haptic_last_via==4);
+    CHECK(io.pending==2 && async_fake.start_calls==3 && !async_fake.complete_calls);
+    io.deadline=0;
+    async_fake.fail_stop_once=1;
+    sc2_haptic_service(&io,owner,&resources,&ops,endpoints,1,0,1);
+    sc2_status_snapshot(&snapshot);
+    CHECK(snapshot.haptic_failed==1 && io.restart && resources.active_transfers==2);
+    CHECK(!async_fake.complete_calls && async_fake.stop_calls==1);
+    sc2_haptic_session_abandon(owner);
+    init_session(&resources, 2);
     fake.completed[0] = 2;
     fake.completed[1] = 1;
     fake.completion_count = 0;
