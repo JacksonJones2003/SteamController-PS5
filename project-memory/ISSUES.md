@@ -413,3 +413,7 @@ P0-RUNTIME-POLICY-01 and P0-LINK-NEUTRAL-01 RESOLVED in code and host tests at `
 ## 2026-12-27 — v1.6.6 repeat audit, open local findings
 
 [Details and acceptance checks](../docs/development/RELEASE_AUDIT_1.6.6.md). P1 F139–F142, F144, F147 and F148 concern cross-title input, USB feedback, the wrong pause action and loss of profile edits. P2 F143, F145, F146 and F149 concern recovery, slow status and profile selection. F127/F128 host regressions still pass. No new P0 identified. GitHub #10–#12 were closed before this audit. Their hardware questions remain unverified. These local findings have no corresponding newly opened GitHub issues.
+
+## 2026-12-27 — F139–F149 resolved locally
+
+[Corrected source 642bf48 and remaining hardware limitations](../docs/development/RELEASE_AUDIT_1.6.6.md). Local regressions pass. The original observations still apply to the published tag. Deletion without the current profile revision now returns 409. Physical confirmation stays on hold.

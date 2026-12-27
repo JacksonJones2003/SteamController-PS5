@@ -1684,3 +1684,7 @@ GitHub published [v1.6.6-experimental](https://github.com/MNeroba/SteamControlle
 ## 2026-12-27 — static recheck of released 1.6.6
 
 Compared 3e4b370 with 93c04c4 and checked the downloaded release asset. Main 8661734 changed only documentation. [Report](../docs/development/RELEASE_AUDIT_1.6.6.md) and [host checks](TEST_LOG.md#recheck-166) record eight new issues and three existing ones. Audit only. No product edits or remote actions. Hardware testing remains on hold. Next repair pass should first add the same-Default title-switch regression to tests/test_sc2_profile_selection.c and run `make -C tests build/test_sc2_profile_selection && (cd tests && ./build/test_sc2_profile_selection)`. Retain the unrelated-save regression.
+
+## 2026-12-27 — F139–F149 repair pass
+
+Owner requested all eleven fixes without console testing. Read pinned PuckbridgePS5, OmniPad-PS5 and SDL sources for comparison. Local commits 79de802, e979d58, d0d480d and 642bf48. [Tests and local ELF receipt](TEST_LOG.md#fixes-139-149). No push or release. Next offline check is `make -C tests clean test && make -C tests sanitize && python3 payload/gen_html.py && bash scripts/run_webui_browser.sh`. Physical checks remain on hold.

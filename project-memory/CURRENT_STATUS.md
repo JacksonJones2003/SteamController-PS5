@@ -1,6 +1,10 @@
-# Current — published v1.6.6-experimental (2026-12-27)
+# Current — local corrections after v1.6.6-experimental (2026-12-27)
 
-## 2026-12-27 — repeat audit of the published tag
+## 2026-12-27 — local fixes after the v1.6.6 audit
+
+F139–F149 addressed in code at `642bf48a15ff0bcb6a84cb0448bae46fc3a41b14`. [Results and sources](../docs/development/RELEASE_AUDIT_1.6.6.md) and [offline gates](TEST_LOG.md#fixes-139-149). The published experimental tag still points to 93c04c4. No PS5 testing, deployment or new publication. Next offline repeat from the repository root is `make -C tests clean test && make -C tests sanitize && python3 payload/gen_html.py && bash scripts/run_webui_browser.sh`. Keep hardware tests on hold until requested.
+
+## Historical audit of the published tag
 
 [Open F139–F149](../docs/development/RELEASE_AUDIT_1.6.6.md) on 93c04c4. [Host and SDK checks](TEST_LOG.md#recheck-166) passed alongside negative scenarios for title changes, feedback and WebUI. No new P0 observed. No PS5 testing. Start the next repair pass with F139 in tests/test_sc2_profile_selection.c and payload/sc2_profile.c (`apply_selection`). Run `make -C tests build/test_sc2_profile_selection && (cd tests && ./build/test_sc2_profile_selection)`. Keep unrelated saves from clearing Toggle.
 

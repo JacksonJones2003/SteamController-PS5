@@ -2,6 +2,10 @@
 
 This file is a **living register**, not evidence that code has already been copied. Codex must fill exact reviewed revision, origin path, license, copyright lines and modifications **before** importing or modifying third-party code.
 
+## 2026-12-27 — F139–F149 comparison
+
+[Source pins, files, lines and design choices](development/RELEASE_AUDIT_1.6.6.md). Reviewed the existing PuckbridgePS5 baseline (GPL-3.0-or-later), OmniPad-PS5 hotplug ordering (GPL-3.0) and SDL HIDAPI pending rumble handling (zlib, 1f7849bc686f1cb29a8e9c228c37a7f300927ede). No new third-party code or assets imported.
+
 ## M1-252 — runtime comparison and Steam field preservation (2026-11-03)
 
 Review-only GPL-3.0 references: FGGstore/FGG-XSense `bfc5f9d324e2ca8b0a90fc498957699caa9fe5b0`, BallerIsLeet/AnyController `2eec5ec209f7e20369144de37e2358d1b2af0241`, sub0x00001/padbridge `3d97019644c8c013c377fbee4ee418f28badc60a`, Alexandre78500/xpad-ps5 `7931988466356ad0a7cc9cabeb03538dbe325256`, arwebSE/LibrePadPS5 `aab1a4e95fe8602f26573f25560ca9794f5b6dea`, and SDK `a7685ce8e97ce1f8a4f38253a41d54241c9124f1`. Root LICENSE files inspected. No implementation, firmware, assets or dependency imported. The bounded haptic-service correction is independently authored in the existing Puckbridge-derived module. Direct HID ioctls and power-event calls are research references only, not added runtime behavior.

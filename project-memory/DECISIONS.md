@@ -615,3 +615,7 @@ For Media recovery, retry exact assets only under the existing owner marker. Lea
 ## ADR-075 — serialized switches, profile revisions and feedback ownership (2026-12-27)
 
 Keep startup policy immutable. A single locked writer changes one persisted feature at a time. Use canonical profile revisions under the existing store lock and fetch pages by ID. Preserve older unversioned callers. Report an edit conflict before replacing a draft. Use the existing USB reader for interrupt OUT completion ownership. Send current input first and poll no extra COMPLETE loop for streaming feedback. Select classic or game feedback under one lock, with a neutral transition. [Contracts and limitations](../docs/ARCHITECTURE.md#local-release-fixes-f127f138-2026-12-27).
+
+## ADR-076 — title, feedback and editor transitions (2026-12-27)
+
+Treat a committed title change as an input boundary even with an identical profile. Keep the existing single USB reader. Coalesce levels and alternate due motor updates with short FIFO pulses, giving stops priority. Recheck motor version before retry and drain owned pending reports during teardown outside the queue lock with a shared deadline. Keep a draft across asynchronous profile changes. Require the existing canonical revision on portal deletion and compare under the writer lock. Share slow service status reads across timer ticks. [Comparison and host evidence](../docs/development/RELEASE_AUDIT_1.6.6.md).

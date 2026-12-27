@@ -315,3 +315,7 @@ VERIFIED_CODE, VERIFIED_HOST_TEST and VERIFIED_PS5_BUILD for `61b0042d58d007b35e
 ## 2026-12-27 — repeat audit of v1.6.6-experimental
 
 VERIFIED_CODE and VERIFIED_HOST_TEST. [93c04c4](https://github.com/MNeroba/SteamController-PS5/tree/93c04c4407ff68bb1305821bdbc31f0c1ce56764) versus 3e4b370. [F139–F149, source lines, impact and acceptance checks](../docs/development/RELEASE_AUDIT_1.6.6.md). New F139–F143 cover title boundaries, pulse scheduling, final stop delivery, stale fallback and source recovery. New F144–F146 cover Resume, delayed status and a missing selection. F147–F149 reproduce on both tags. [Repeated local observations](TEST_LOG.md#recheck-166). Independent console confirmation remains BLOCKED.
+
+## 2026-12-27 — F139–F149 local disposition
+
+VERIFIED_CODE, VERIFIED_HOST_TEST and VERIFIED_PS5_BUILD for 642bf48. [Individual changes and reference pins](../docs/development/RELEASE_AUDIT_1.6.6.md), [negative and positive tests](TEST_LOG.md#fixes-139-149). No physical verification. The 93c04c4 findings remain historical evidence.
