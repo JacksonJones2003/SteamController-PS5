@@ -60,37 +60,51 @@ static int active_locked(uint64_t now) {
     return phone.listener >= 0;
 }
 
-static int bind_private_locked(unsigned port, uint32_t *address, uint32_t *mask, char host[22]) {
+static int eligible_address(const struct ifaddrs *it) {
+    if (!(it->ifa_flags & IFF_UP) || (it->ifa_flags & (IFF_LOOPBACK | IFF_POINTOPOINT)) ||
+        !it->ifa_addr || !it->ifa_netmask || it->ifa_addr->sa_family != AF_INET ||
+        it->ifa_netmask->sa_family != AF_INET) return 0;
+    const struct sockaddr_in *ip = (const struct sockaddr_in *)it->ifa_addr;
+    const struct sockaddr_in *net = (const struct sockaddr_in *)it->ifa_netmask;
+    return usable_subnet(ip->sin_addr.s_addr, net->sin_addr.s_addr);
+}
+
+static int bind_private_locked(unsigned port) {
     struct ifaddrs *interfaces = NULL;
     if (!port || port > 65535 || getifaddrs(&interfaces) != 0) return -1;
+    /* The order of getifaddrs is not a network preference. Revalidate
+     * the live address and refresh its mask before trying alternatives. */
+    if (phone.listener >= 0 && phone.port == port) {
+        for (const struct ifaddrs *it = interfaces; it; it = it->ifa_next) {
+            if (!eligible_address(it)) continue;
+            const struct sockaddr_in *ip = (const struct sockaddr_in *)it->ifa_addr;
+            if (ip->sin_addr.s_addr != phone.address) continue;
+            phone.mask = ((const struct sockaddr_in *)it->ifa_netmask)->sin_addr.s_addr;
+            freeifaddrs(interfaces);
+            return phone.listener;
+        }
+    }
     int listener = -1;
-    for (struct ifaddrs *it = interfaces; it; it = it->ifa_next) {
-        if (!(it->ifa_flags & IFF_UP) || (it->ifa_flags & (IFF_LOOPBACK | IFF_POINTOPOINT)) ||
-            !it->ifa_addr || !it->ifa_netmask || it->ifa_addr->sa_family != AF_INET ||
-            it->ifa_netmask->sa_family != AF_INET) continue;
+    for (const struct ifaddrs *it = interfaces; it; it = it->ifa_next) {
+        if (!eligible_address(it)) continue;
         const struct sockaddr_in *ip = (const struct sockaddr_in *)it->ifa_addr;
         const struct sockaddr_in *net = (const struct sockaddr_in *)it->ifa_netmask;
-        if (!usable_subnet(ip->sin_addr.s_addr, net->sin_addr.s_addr)) continue;
         char literal[INET_ADDRSTRLEN];
         if (!inet_ntop(AF_INET, &ip->sin_addr, literal, sizeof(literal))) continue;
-        if (phone.listener >= 0 && phone.address == ip->sin_addr.s_addr && phone.port == port) {
-            listener = phone.listener;
-        } else {
-            struct sockaddr_in bind_to = *ip;
-            bind_to.sin_port = htons((uint16_t)port);
-            int fd = socket(AF_INET, SOCK_STREAM, 0), one = 1;
-            if (fd < 0) continue;
-            if (fd >= FD_SETSIZE || fcntl(fd, F_SETFL, O_NONBLOCK) != 0 ||
-                setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one)) != 0 ||
-                bind(fd, (struct sockaddr *)&bind_to, sizeof(bind_to)) != 0 || listen(fd, 4) != 0) {
-                close(fd);
-                continue;
-            }
-            listener = fd;
+        struct sockaddr_in bind_to = *ip;
+        bind_to.sin_port = htons((uint16_t)port);
+        int fd = socket(AF_INET, SOCK_STREAM, 0), one = 1;
+        if (fd < 0) continue;
+        if (fd >= FD_SETSIZE || fcntl(fd, F_SETFL, O_NONBLOCK) != 0 ||
+            setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one)) != 0 ||
+            bind(fd, (struct sockaddr *)&bind_to, sizeof(bind_to)) != 0 || listen(fd, 4) != 0) {
+            close(fd);
+            continue;
         }
-        *address = ip->sin_addr.s_addr;
-        *mask = net->sin_addr.s_addr;
-        snprintf(host, 22, "%s:%u", literal, port);
+        listener = fd;
+        phone.address = ip->sin_addr.s_addr;
+        phone.mask = net->sin_addr.s_addr;
+        snprintf(phone.host, sizeof(phone.host), "%s:%u", literal, port);
         break;
     }
     freeifaddrs(interfaces);
@@ -107,7 +121,7 @@ int webui_phone_start(unsigned port, uint64_t now, char code[WEBUI_PAIR_CODE_LEN
     }
     /* Every explicit request takes a fresh network snapshot, even if the
      * listener can be reused. A failed refresh retires the old endpoint. */
-    int fd = bind_private_locked(port, &phone.address, &phone.mask, phone.host);
+    int fd = bind_private_locked(port);
     int result = -1;
     if (fd >= 0 && fd == phone.listener) {
         result = webui_pairing_refresh(&phone.pairing, now, code);

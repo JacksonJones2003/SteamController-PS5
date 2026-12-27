@@ -10,23 +10,24 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-static struct sockaddr_in local, mask;
-static struct ifaddrs entry;
+static struct sockaddr_in local, mask, alternate;
+static struct ifaddrs entry, other;
+static struct ifaddrs *first = &entry;
 static int unavailable, reject_bind, scans, binds;
 
 static int enumerate(struct ifaddrs **out) {
     ++scans;
     if (unavailable) return -1;
-    *out = &entry;
+    *out = first;
     return 0;
 }
-static void release_list(struct ifaddrs *list) { assert(list == &entry); }
+static void release_list(struct ifaddrs *list) { assert(list == first); }
 static int bind_fixture(int fd, const struct sockaddr *addr, socklen_t len) {
     ++binds;
     assert(len == sizeof(local));
     struct sockaddr_in target;
     memcpy(&target, addr, sizeof(target));
-    assert(target.sin_addr.s_addr == local.sin_addr.s_addr);
+    assert(target.sin_addr.s_addr == local.sin_addr.s_addr || target.sin_addr.s_addr == alternate.sin_addr.s_addr);
     if (reject_bind) return -1;
     target.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     target.sin_port = 0;
@@ -74,7 +75,14 @@ int main(void) {
     assert(webui_phone_start(8090,100,code,&id)!=0);
     assert(webui_phone_peer_allowed(peer,102));
     mask.sin_addr.s_addr = inet_addr("255.255.255.128");
+    /* Enumeration order changed, but the active address is still valid. */
+    alternate=local; alternate.sin_addr.s_addr=inet_addr("192.168.10.5");
+    other=entry; other.ifa_addr=(struct sockaddr *)&alternate; other.ifa_next=&entry;
+    first=&other;
     assert(!webui_phone_start(8090,103,code,&id));
+    first=&entry;
+    webui_phone_info(103,&info);
+    assert(!strcmp(info.host,"10.2.3.4:8090"));
     assert(scans==3 && binds==2 && !webui_phone_peer_allowed(peer,103));
     assert(!close(live));
     live = webui_phone_listener(103,&peer.generation);
