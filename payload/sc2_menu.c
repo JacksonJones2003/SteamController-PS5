@@ -75,9 +75,9 @@ static void build_list(void) {
 
 static void show_item(void) {
     switch (item) {
-    case IT_PROFILE: say("Puckbridge menu\n< Profile: %s >\nA to use, up/down for more", plist[pidx].name); break;
-    case IT_REMAP:   say("Puckbridge menu\nRemap a button\nA to start"); break;
-    default:         say("Puckbridge menu\nClose\nA or B to close"); break;
+    case IT_PROFILE: say("SteamController-PS5 menu\n< Profile: %s >\nA to use, up/down for more", plist[pidx].name); break;
+    case IT_REMAP:   say("SteamController-PS5 menu\nRemap a button\nA to start"); break;
+    default:         say("SteamController-PS5 menu\nClose\nA or B to close"); break;
     }
 }
 
@@ -124,7 +124,7 @@ void sc2_menu_test_do_remap(int from, int to) { do_remap(from, to); }
 #endif
 
 void sc2_menu_toggle(void) {
-    if (sc2_menu_is_open()) close_menu("Puckbridge menu closed");
+    if (sc2_menu_is_open()) close_menu("SteamController-PS5 menu closed");
     else { open_menu(); wait_release = 0xFFFFFFFFu; }   /* ignore whatever is held now */
 }
 
@@ -149,7 +149,7 @@ int sc2_menu_filter(uint32_t *in) {
     *in = 0;
     if (!press) return 1;
     if (press & menu_keys) {
-        if (st == ST_MAIN) close_menu("Puckbridge menu closed");
+        if (st == ST_MAIN) close_menu("SteamController-PS5 menu closed");
         else { st = ST_MAIN; say("Remap cancelled"); show_item(); }
         return 1;
     }
@@ -176,7 +176,7 @@ int sc2_menu_filter(uint32_t *in) {
         pidx = (press & (1u << IN_DLEFT)) ? (pidx + np - 1) % np : (pidx + 1) % np;
         sc2_haptic_tick(); show_item();
     }
-    else if (press & (1u << IN_B)) close_menu("Puckbridge menu closed");
+    else if (press & (1u << IN_B)) close_menu("SteamController-PS5 menu closed");
     else if (press & (1u << IN_A)) {
         if (item == IT_PROFILE) {
             sc2_select_override(plist[pidx].id);     /* notifies attach/lock */
@@ -184,7 +184,7 @@ int sc2_menu_filter(uint32_t *in) {
         } else if (item == IT_REMAP) {
             st = ST_REMAP_SRC; sc2_haptic_tick();
             say("Remap\nPress the button you want to change\n(press the menu button again to cancel)");
-        } else close_menu("Puckbridge menu closed");
+        } else close_menu("SteamController-PS5 menu closed");
     }
     return 1;
 }

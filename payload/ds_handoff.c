@@ -334,8 +334,8 @@ static void *worker(void *arg) {
     g_worker_done = 1;
     pthread_cond_broadcast(&g_worker_changed);
     pthread_mutex_unlock(&g_lock);
-    if (r == 0) notify("Puckbridge: DualSense turned off. Press its PS button to bring it back.");
-    else        notify("Puckbridge: couldn't turn the DualSense off (see the log)");
+    if (r == 0) notify("SteamController-PS5: DualSense turned off. Press its PS button to bring it back.");
+    else        notify("SteamController-PS5: couldn't turn the DualSense off (see the log)");
     return NULL;
 }
 

@@ -380,7 +380,7 @@ overflow:
 
 void sc2_combo_name(uint32_t mask, char *out, size_t n) {
     static const char *nice[] = { "Cross","Circle","Square","Triangle","L1","R1","L2","R2",
-        "L3","R3","Up","Down","Left","Right","Options","Create","PS","Touchpad","Puckbridge menu",
+        "L3","R3","Up","Down","Left","Right","Options","Create","PS","Touchpad","SteamController-PS5 menu",
         "Gyro on (hold)","Gyro off (hold)","Gyro on/off" };
     size_t o = 0; if (!out || !n) return; out[0] = 0;
     for (int j = 0; j < N_OUT; j++)
@@ -785,20 +785,20 @@ static void apply_selection(int force) {
 
     if (!changed && force != 2) { LOG("sc2: profile '%s' (%s) reloaded\n", want, p.name); return; }
     if (locked)
-        notifyf("Puckbridge: \"%s\" profile locked", p.name);
+        notifyf("SteamController-PS5: \"%s\" profile locked", p.name);
     else if (strcmp(want, "default")) {
         if (!tname[0] || !strcmp(tname, p.name))
-            notifyf("Puckbridge: profile attached: %s", p.name);
+            notifyf("SteamController-PS5: profile attached: %s", p.name);
         else
-            notifyf("Puckbridge: \"%s\" profile attached to %s", p.name, tname);
+            notifyf("SteamController-PS5: \"%s\" profile attached to %s", p.name, tname);
     }
     else if (title[0]) {
         struct names_ctx nc; nc.buf[0] = 0;
         sc2_store_list(names_cb, &nc);
         LOG("sc2: no profile for %s (saved: %s)\n", title, nc.buf);
-        notifyf("Puckbridge: no profile for %s, using Default", tname[0] ? tname : title);
+        notifyf("SteamController-PS5: no profile for %s, using Default", tname[0] ? tname : title);
     } else
-        notifyf("Puckbridge: Default profile active");
+        notifyf("SteamController-PS5: Default profile active");
 }
 
 void sc2_select_override(const char *id) {

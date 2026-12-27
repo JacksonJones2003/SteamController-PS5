@@ -540,9 +540,9 @@ static void dispatch(int fd, const webui_http_request_t *request_ptr, char *body
         sb_printf(&sb, ",\"gyro\":{\"wanted\":%d,\"imu\":%d,\"active\":%d,\"cal\":%d,\"grips\":%d,\"button\":%d,"
                   "\"yaw\":%.1f,\"pitch\":%.1f,\"roll\":%.1f}}",
                   gs.wanted, gs.imu, gs.active, gs.calibrated, gs.grips, gs.button,
-                  isfinite(gs.yaw) ? (double)gs.yaw : 0.0,
-                  isfinite(gs.pitch) ? (double)gs.pitch : 0.0,
-                  isfinite(gs.roll) ? (double)gs.roll : 0.0);
+                  __builtin_isfinite(gs.yaw) ? (double)gs.yaw : 0.0,
+                  __builtin_isfinite(gs.pitch) ? (double)gs.pitch : 0.0,
+                  __builtin_isfinite(gs.roll) ? (double)gs.roll : 0.0);
         if (sb.failed) REPLY_TXT(fd, 500, "status response overflow");
         else reply(fd, 200, "application/json", out, sb.length);
         return;

@@ -81,6 +81,8 @@ async (page) => {
     await phone.locator('#phonePairForm button').click();
     await phone.waitForFunction(()=>saved!==''&&cur.A==='CROSS');
     check(!await phone.locator('#phonePair').isVisible(),'valid pairing code unlocks the phone editor');
+    await phone.evaluate(()=>{status={connected:1};paintGyro()});
+    check(await phone.evaluate(()=>!$('#gyroLive').textContent.includes('not connected')),'phone omitting gyro never implies disconnect');
     await phone.locator('#steamStage svg:not([hidden]) .ctl[data-k="A"]').tap();
     await phone.locator('#clear').tap();
     await phone.locator('#pick .g-CIRCLE').tap();
@@ -263,6 +265,17 @@ async (page) => {
   try{
     const tp=await auditTouch.newPage();await tp.goto('http://127.0.0.1:8765/#remap/profile=default/buttons');
     await tp.waitForFunction(()=>saved!=='');await tp.locator('#steamStage svg:not([hidden]) .ctl[data-k="A"]').tap();await tp.locator('#cancel').tap();
+    for(const key of ['VIEW','MENU','B','A']){
+      const shape=tp.locator('#steamStage svg:not([hidden]) .ctl[data-k="'+key+'"] .s');
+      await shape.scrollIntoViewIfNeeded();
+      const rect=await shape.boundingBox();
+      const side=key==='B';
+      await tp.touchscreen.tap(side?rect.x+rect.width+6:rect.x+rect.width/2,
+        side?rect.y+rect.height/2:key==='A'?rect.y+rect.height+6:rect.y-6);
+      auditCheck(await tp.evaluate(key=>sheetKey===key,key),'nearest Steam touch target outside '+key);
+      if(await tp.locator('#sheet.show').count())await tp.locator('#cancel').tap();
+    }
+    await tp.locator('#steamStage svg:not([hidden]) .ctl[data-k="A"]').tap();await tp.locator('#cancel').tap();
     await tp.locator('#dualStage').scrollIntoViewIfNeeded();
     for(const width of [390,768]){
       await tp.setViewportSize({width,height:844});
@@ -650,8 +663,20 @@ async (page) => {
   await local.evaluate(()=>{cur.A='CIRCLE';render()});
   check(await local.evaluate(()=>cur.A==='CIRCLE'&&isDirty()),'local mapping remains editable');
   await local.unroute('**/api/status');
+  await local.route('**/api/status',route=>route.fulfill({json:{connected:1,title:'TEST',title_name:'Active game',active:'default',
+    inputs:3,gyro:{wanted:1,imu:1,active:1,grips:3,cal:1},haptics:1,hap:{method:0,via:1,sent:1,q:0,fail:0,drop:2,err:0,out:1}}}));
+  await local.waitForFunction(()=>$('#nowTitle').textContent==='Active game'&&document.querySelector('.ctl.live'));
+  check(await local.evaluate(()=>$('#hapVia').value==='0'&&$('#hapDiag').textContent.includes('interrupt OUT')&&$('#hapDiag').textContent.includes('dropped 2')),'Auto retained with last OUT, no preceding pulse and two drops');
+  let hapRequests=[];
+  await local.route('**/api/haptic?*',route=>{hapRequests.push(route.request().url());return route.fulfill({body:'queued'})});
+  await local.evaluate(()=>document.querySelector('[data-hap="rumble"]').click());
+  await local.waitForFunction(()=>$('#toast').textContent.includes('Queued'));
+  check(hapRequests[0].includes('via=0'),'subsequent Rumble stays automatic and reports queue admission only');
+  await local.unroute('**/api/status');
   await local.route('**/api/status',route=>route.abort());
   await local.waitForFunction(()=>document.querySelector('#conn').textContent==='Backend offline');
+  check(await local.evaluate(()=>!document.querySelector('.live')&&!$('#gyroMeter').classList.contains('on')&&
+    !$('#nowTitle').textContent.includes('Active game')&&!$('#hapDiag').textContent.includes('interrupt OUT')),'offline clears live controls, gyro, game and haptic readings');
   check(await local.evaluate(()=>cur.A==='CIRCLE'&&isDirty()),'offline status preserves an unsaved draft');
   await local.unroute('**/api/status');
   await local.waitForFunction(()=>document.querySelector('#conn').textContent==='Controller not connected');
@@ -698,8 +723,10 @@ async (page) => {
     diagnosticAuth=!!route.request().headers().authorization;
     return route.fulfill({status:200,contentType:'text/plain',body:`SteamController-PS5 diagnostic report\nVersion: ${applicationVersion}\nNo controller detected.\n`});
   });
-  const diagnosticDownload=page.waitForEvent('download');
   await page.locator('#diagnosticsDownload').click();
+  await page.locator('#saveReport').waitFor();
+  const diagnosticDownload=page.waitForEvent('download');
+  await page.locator('#saveReport').click();
   const downloadedReport=await diagnosticDownload;
   check(downloadedReport.suggestedFilename()===`SteamController-PS5-Diagnostics-${applicationVersion}.txt`,'diagnostic export uses versioned text filename');
   check(!diagnosticAuth,'diagnostic export uses the loopback API');
@@ -738,6 +765,12 @@ async (page) => {
   await page.locator('#ghIn').uncheck();
   await page.waitForFunction(()=>document.querySelector('#ghIn').checked===false);
   check(hooksQueries.some(u=>u.includes('input=0')),'hook switch sends the exact input key');
+  await page.unroute('**/api/gamehooks*');
+
+  await page.route('**/api/gamehooks*',r=>r.fulfill({json:{policy:0,saved:0,attached:0,feedback:1,input:0,vibration:1,audio:1,mode:2}}));
+  await page.locator('#ghRec').click();
+  await page.waitForFunction(()=>$('#toast').textContent.includes('Preferences saved'));
+  check(await page.evaluate(()=>!$('#ghOn').checked&&$('#ghStatus').textContent.includes('Classic')),'Quick setup keeps disabled hooks off and reports the separate classic route');
   await page.unroute('**/api/gamehooks*');
 
   let handoffQuery='',handoffAllowed=false;

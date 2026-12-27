@@ -508,12 +508,12 @@ dialog.profile-guard::backdrop{background:#0009}
     </div></nav>
     <div class="help">
       <section class="sec wide card" data-sec="setup" id="sec-setup">
-        <div class="ch"><div><h3>Quick setup</h3><p>Recommended: play with the Steam Controller as your main controller, with game rumble sent to it. Turn the Steam Controller off at any time and your DualSense takes over; wake the Steam Controller with its <b>Steam</b> button to switch back.</p></div></div>
+        <div class="ch"><div><h3>Quick setup</h3><p>Save the recommended controller and vibration preferences. This leaves the experimental game hooks switch unchanged. PS5 game haptics require a separate opt-in.</p></div></div>
         <div class="body"><div class="btns"><button class="primary" id="ghRec">Use recommended settings</button></div></div>
       </section>
       <section class="sec card" data-sec="diagnostics" id="sec-diagnostics">
-        <div class="ch"><div><h3>Diagnostics</h3><p>Download a bounded report of startup, USB input, virtual controller recovery, profiles and recent application logs. It is useful even when no controller is connected.</p></div></div>
-        <div class="body"><div class="btns"><button id="diagnosticsDownload">Download Diagnostic Report</button></div><p class="hint">Review the report before sharing it publicly. Credentials and serials are excluded, but profile names and USB paths may identify your setup. Console behavior remains unverified.</p><p id="diagnosticsStatus" role="status" aria-live="polite"></p><pre class="log" id="diagnosticsText" hidden></pre></div>
+        <div class="ch"><div><h3>Diagnostics</h3><p>View a report of startup, USB input, virtual controller recovery, profiles and recent application logs. It is useful even when no controller is connected.</p></div></div>
+        <div class="body"><div class="btns"><button id="diagnosticsDownload">Show report</button><button id="saveReport" hidden>Download text file</button></div><p class="hint">Review the report before sharing it publicly. Credentials and serials are excluded, but profile names and USB paths may identify your setup. Console behavior remains unverified.</p><p id="diagnosticsStatus" role="status" aria-live="polite"></p><pre class="log" id="diagnosticsText" hidden></pre></div>
       </section>
       <section class="sec card" data-sec="tile" id="sec-tile">
         <div class="ch"><div><h3>Settings on your PS5</h3><p>Create a Steam Controller Settings tile in Media using the included controller icon. It opens this interface on the console while the payload is running. Experimental: FW 13.60 console behavior has not been tested.</p></div></div>
@@ -534,7 +534,7 @@ dialog.profile-guard::backdrop{background:#0009}
       <section class="sec card" data-sec="ingame" id="sec-ingame">
         <div class="ch"><div><h3>In games</h3><p>How the Steam Controller joins the game next to the DualSense.</p></div></div>
         <div class="rows">
-          <label class="opt full"><span class="lbl"><b>Enable game hooks (Experimental)</b><small>Patches the running game's controller code so PS5 vibration and haptics reach the Steam Controller. Off by default; may affect game stability and stays enabled until you turn it off or restart the payload.</small></span><input type="checkbox" id="ghOn"></label>
+          <label class="opt full"><span class="lbl"><b>Enable game hooks (Experimental)</b><small>Patches the running game's controller code so PS5 vibration and haptics reach the Steam Controller. Off by default. This choice persists across restarts. Turn it off if games become unstable.</small></span><input type="checkbox" id="ghOn"></label>
           <label class="opt full"><span class="lbl"><b>Use the Steam Controller in games</b><small>Merges it into your player's controller, so it works alongside the DualSense.</small></span><input type="checkbox" id="ghIn"></label>
           <label class="opt full"><span class="lbl"><b>Send game vibration to the Steam Controller</b><small>Goes to whichever controller is in control.</small></span><input type="checkbox" id="ghVib"></label>
           <label class="opt full"><span class="lbl"><b>Move DualSense haptics and speaker</b><small>PS5 games: haptics become Steam Controller rumble, and the DualSense speaker is muted while the Steam Controller is in control. Hooks attach as the game starts, so restart the game after changing this.</small></span><input type="checkbox" id="ghAud"></label>
@@ -543,7 +543,7 @@ dialog.profile-guard::backdrop{background:#0009}
         <div class="body"><p class="status" id="ghStatus">&nbsp;</p></div>
       </section>
       <section class="sec card" data-sec="vibration" id="sec-vibration">
-        <div class="ch"><div><h3>Vibration test</h3><p id="hapNote">Checks the controller's haptics. If nothing happens, try each method and then send the log.</p></div></div>
+        <div class="ch"><div><h3>Vibration test</h3><p id="hapNote">Choose a method, then feel for a buzz. USB delivery alone cannot confirm vibration.</p></div></div>
         <div class="body">
           <div class="btns" style="margin-bottom:10px"><select id="hapVia" aria-label="Send method" style="flex:1 1 100%"><option value="0">Method: automatic</option><option value="1">Method 1: interrupt OUT</option><option value="2">Method 2: output report</option><option value="3">Method 3: feature report</option><option value="4">Method 4: every Puck output</option></select></div>
           <div class="btns"><button data-hap="left">Buzz left</button><button data-hap="right">Buzz right</button><button data-hap="rumble">Rumble</button></div>
@@ -912,9 +912,9 @@ function hotspot(s,parent){
   else e=svgEl("polygon",{points:s.pts.map(p=>p.join(",")).join(" ")},parent);
   e.setAttribute("class","s");if(s.rot)e.setAttribute("transform",`rotate(${s.rot} ${cx} ${cy})`);
 }
-function outputHit(svg,x,y){
+function nearestControl(svg,x,y,source){
   const point=new DOMPoint(x,y),candidates=[];
-  svg.querySelectorAll(".destination").forEach(g=>{
+  svg.querySelectorAll(source?".ctl[data-k]":".destination").forEach(g=>{
     const shape=g.querySelector(".s"),matrix=shape.getScreenCTM();if(!matrix)return;
     const rect=shape.getBoundingClientRect();
     if(Math.hypot(Math.max(rect.left-x,0,x-rect.right),Math.max(rect.top-y,0,y-rect.bottom))>16)return;
@@ -935,7 +935,7 @@ function outputHit(svg,x,y){
     if(distance<=16)candidates.push({g,inside,distance,center:Math.hypot(x-center.x,y-center.y)});
   });
   candidates.sort((a,b)=>Number(b.inside)-Number(a.inside)||a.distance-b.distance||a.center-b.center);
-  return candidates[0]?.g.dataset.out||null;
+  return candidates[0]?.g.dataset[source?"k":"out"]||null;
 }
 function buildController(device,host,preview=false){
   const source=device==="steam",map=source?SOURCE_KEYS:OUTPUT_KEYS;
@@ -953,10 +953,12 @@ function buildController(device,host,preview=false){
       const activate=()=>{if(!k){describe();return}if(source)openSheet(k);else if(preview)toggleOutput(k);else if(selectedKey&&selectedKey!==RESERVED)openSheet(selectedKey,{addOutput:k});else toast("Select a Steam Controller input first, then tap a DualSense output.")};
       g.onmouseenter=g.onfocus=describe;g.onclick=activate;g.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();activate()}};
     });
-    if(!source&&window.matchMedia("(pointer: coarse)").matches)svg.addEventListener("click",e=>{
+    if(window.matchMedia("(pointer: coarse)").matches)svg.addEventListener("click",e=>{
       if(!e.detail)return;
-      const key=outputHit(svg,e.clientX,e.clientY);if(!key)return;
+      if(source&&e.target.closest(".informational"))return;
+      const key=nearestControl(svg,e.clientX,e.clientY,source);if(!key)return;
       e.preventDefault();e.stopImmediatePropagation();
+      if(source){openSheet(key);return}
       if(preview)toggleOutput(key);
       else if(selectedKey&&selectedKey!==RESERVED)openSheet(selectedKey,{addOutput:key});
       else toast("Select a Steam Controller input first, then tap a DualSense output.");
@@ -1421,6 +1423,10 @@ $("#gsearch").oninput=renderGames;
 /* ── now playing ── */
 let lastNow="";
 function renderNow(){
+  if(status.offline){
+    lastNow="";$("#nowArt").textContent="–";$("#nowTitle").textContent="Game status unavailable";
+    $("#nowBadge").textContent=$("#nowSub").textContent="";$("#nowAction").hidden=true;return;
+  }
   const key=[status.title,status.active,status.override,status.title_name,status.active_name,status.menu].join("|");
   if(key===lastNow)return;lastNow=key;
   const g=games.find(g=>g.id===status.title);
@@ -1447,11 +1453,12 @@ function paintLive(live){
   $$(".row").forEach(r=>r.classList.toggle("live",!!(live&(1<<BITS.indexOf(r.dataset.k)))));
   if(fresh){const i=BITS.findIndex((_,i)=>fresh&(1<<i));if(i>=0)showCaption(BITS[i])}
 }
-let lastConn="",pollTimer=0,pollDelay=300;
+let lastConn="",pollTimer=0,pollDelay=300,polling=false;
 async function poll(){
+  if(polling)return;
   if(document.hidden||(phoneClient&&!phoneToken)){pollTimer=0;return}
   try{
-    status=JSON.parse(await api("/api/status"));
+    polling=true;status=JSON.parse(await api("/api/status"));
     const ck=[status.connected,status.paused].join();
     if(ck!==lastConn){lastConn=ck;
       $("#dot").classList.toggle("on",!!status.connected&&!status.paused);
@@ -1463,8 +1470,9 @@ async function poll(){
     if(!modeBusy&&$("#mode").value!==(status.override||""))$("#mode").value=status.override||"";
     pollDelay=300;
   }catch(e){lastConn="";$("#dot").classList.remove("on");$("#dot").classList.remove("paused");
+    status={offline:true};paintLive(0);paintGyro();paintHap();renderNow();
     $("#batt").hidden=true;lastBatt="";$("#conn").textContent="Backend offline";pollDelay=1200}
-  pollTimer=setTimeout(poll,pollDelay);
+  polling=false;pollTimer=setTimeout(poll,pollDelay);
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){clearTimeout(pollTimer);poll()}});
 
@@ -1489,9 +1497,11 @@ function paintBattery(){
 
 /* ── gyro live readout ── */
 function paintGyro(){
-  const g=status.gyro,t=$("#gyroLive"),m=$("#gyroMeter");
+  const g=status.connected?status.gyro:null,t=$("#gyroLive"),m=$("#gyroMeter");
   let txt;
-  if(!status.connected||!g)txt="Controller not connected";
+  if(status.offline)txt="Live gyro unavailable while offline";
+  else if(!status.connected)txt="Controller not connected";
+  else if(!g)txt="Live gyro data is available on the console";
   else if(!g.wanted)txt=status.active===editing?"Off in this profile":`Off in ${status.active_name||"the active profile"}`;
   else if(!g.imu)txt="Starting gyro…";
   else{const gr=["no grip","left grip","right grip","both grips"][g.grips&3];
@@ -1506,18 +1516,32 @@ function paintGyro(){
 }
 
 /* ── help ── */
-$$("[data-hap]").forEach(b=>b.onclick=async()=>{try{await api("/api/haptic?kind="+b.dataset.hap+"&via="+$("#hapVia").value,{method:"POST"});toast("Sent to controller")}catch(e){toast(e.message||"Request failed")}});
-function paintHap(){const h=status.hap,el=$("#hapDiag");if(!h){el.textContent="";return}
-  const viaSelect=$("#hapVia");
-  if(viaSelect&&document.activeElement!==viaSelect&&h.via>=0&&h.via<=4)viaSelect.value=String(h.via);
-  const via=["–","interrupt OUT","output report","feature report","every Puck output"][h.via]||"–";
+let pendingMethod=false;
+$("#hapVia").onchange=()=>{pendingMethod=true};
+$$("[data-hap]").forEach(b=>b.onclick=async()=>{
+  const method=$("#hapVia").value;
+  try{
+    await api("/api/haptic?kind="+b.dataset.hap+"&via="+method,{method:"POST"});
+    if($("#hapVia").value===method)pendingMethod=false;
+    toast("Queued. Check for vibration on the controller.")
+  }catch(e){toast(e.message||"Request failed")}
+});
+function paintHap(){
+  const h=status.hap,el=$("#hapDiag");
+  if(!h){el.textContent=status.offline?"Vibration status unavailable while offline":"";return}
+  const select=$("#hapVia");
+  if(!pendingMethod&&document.activeElement!==select&&Number.isInteger(h.method)&&h.method>=0&&h.method<=4)
+    select.value=String(h.method);
+  const via=["no output","interrupt OUT","output report","feature report","Puck broadcast"][h.via]||"unknown method";
+  const result=h.sent||h.fail?(h.err?"error "+h.err:"USB transfer completed")+" via "+via:"no completed transfers";
   const txt=!status.haptics?"Controller not connected to the payload.":
-   `Queued ${h.q}, sent ${h.sent}, failed ${h.fail}. Last: ${h.q?(h.err?"error "+h.err:"OK")+" via "+via:"none yet"}. OUT endpoint: ${h.out>=0?"0x"+h.out.toString(16).padStart(2,"0"):"not available"}.`;
-  if(el.textContent!==txt)el.textContent=txt}
+    `Pulses queued ${h.q||0}. USB reports sent ${h.sent||0}, failed ${h.fail||0}, dropped ${h.drop||0}. Last result · ${result}. OUT endpoint · ${h.out>=0?"0x"+h.out.toString(16).padStart(2,"0"):"not available"}.`;
+  if(el.textContent!==txt)el.textContent=txt;
+}
 const APPLICATION_VERSION=/*__VERSION__*/"";
 $("#diagnosticsDownload").onclick=async()=>{
   const button=$("#diagnosticsDownload");button.disabled=true;$("#diagnosticsStatus").textContent="Preparing diagnostic report…";
-  let objectUrl;
+  $("#saveReport").hidden=$("#diagnosticsText").hidden=true;
   try{
     const response=await authorizedFetch("/api/diagnostics",{cache:"no-store"});
     if(!response.ok)throw new Error(await response.text());
@@ -1526,16 +1550,19 @@ $("#diagnosticsDownload").onclick=async()=>{
     /* Show the report on the page first: the PS5 browser does not reliably
      * handle Blob downloads, and the text must remain available either way. */
     const text=$("#diagnosticsText");text.textContent=report;text.hidden=false;
-    try{
-      objectUrl=URL.createObjectURL(new Blob([report],{type:"text/plain;charset=utf-8"}));
-      const link=document.createElement("a");link.href=objectUrl;link.download="SteamController-PS5-Diagnostics-"+APPLICATION_VERSION+".txt";
-      document.body.appendChild(link);link.click();link.remove();
-      $("#diagnosticsStatus").textContent="Report shown below. If the download did not start, select and copy the text. Review it before sharing.";
-    }catch(downloadError){
-      $("#diagnosticsStatus").textContent="Download unavailable in this browser; the report is shown below. Select and copy it. Review it before sharing.";
-    }
-  }catch(error){$("#diagnosticsStatus").textContent="Diagnostic download failed: "+error.message}
-  finally{if(objectUrl)URL.revokeObjectURL(objectUrl);button.disabled=false}
+    $("#saveReport").hidden=false;
+    $("#diagnosticsStatus").textContent="Report shown below. Review it before sharing.";
+  }catch(error){$("#diagnosticsStatus").textContent="Diagnostic report failed. "+error.message}
+  finally{button.disabled=false}
+};
+$("#saveReport").onclick=()=>{
+  let url;
+  try{
+    url=URL.createObjectURL(new Blob([$("#diagnosticsText").textContent],{type:"text/plain;charset=utf-8"}));
+    const a=document.createElement("a");a.href=url;a.download="SteamController-PS5-Diagnostics-"+APPLICATION_VERSION+".txt";
+    document.body.appendChild(a);a.click();a.remove();
+  }catch(e){$("#diagnosticsStatus").textContent="Download unavailable. Select and copy the report below."}
+  finally{if(url)setTimeout(()=>URL.revokeObjectURL(url),1000)}
 };
 $("#tileInstall").onclick=async()=>{
   if(!confirm("Create the Steam Controller Settings tile in PS5 Media? The payload must be running to open settings."))return;
@@ -1571,32 +1598,44 @@ $("#logCopy").onclick=async()=>{
 };
 
 /* ── in-game hooks ── */
-let hooksBusy=false,modeBusy=false;
+let hooksBusy=false,modeBusy=false,hooksGeneration=0;
 async function paintHooks(){
   if(hooksBusy)return;
-  let v;try{v=JSON.parse(await api("/api/gamehooks"))}catch(e){return}
+  const ticket=++hooksGeneration;
+  let v;try{v=JSON.parse(await api("/api/gamehooks"))}catch(e){
+    if(ticket===hooksGeneration)$("#ghStatus").textContent="Game hooks status unavailable";
+    return;
+  }
+  if(ticket!==hooksGeneration||hooksBusy)return;
   $("#ghIn").checked=!!v.input;$("#ghVib").checked=!!v.vibration;$("#ghAud").checked=!!v.audio;
   if(document.activeElement!==$("#ghMode"))$("#ghMode").value=String(v.mode);
   const who=v.mode===0?"Both controllers are active.":(v.owner?"Steam Controller in control.":"DualSense in control.");
   const g=games.find(g=>g.id===v.title),name=g?g.name:v.title;
-  $("#ghOn").checked=!!v.policy;
-  if(!v.policy){$("#ghStatus").textContent="Game hooks are off. Enable the experimental switch above to capture PS5 vibration and haptics; the switches below only store preferences until then.";return}
-  $("#ghStatus").textContent=(!v.input&&!v.vibration)?"Off.":!v.title?"Start a game. Hooks attach about 10 seconds after it launches.":
-    v.state===2?`Active in ${name}. ${who} Vibration updates: ${v.vcalls}. `+
-      (v.audio?(v.hap_ports||v.spk_ports?`Haptics ports: ${v.hap_ports}, speaker ports: ${v.spk_ports}, audio blocks: ${v.a_calls} (muted ${v.a_muted}). Haptics level: ${v.hap_l}/${v.hap_r}.`
-        :"No DualSense haptics/speaker ports seen yet. If the game was already running when the payload loaded, restart the game."):""):
-    v.state===3?`Couldn't hook ${name}: ${v.why}.`:`Waiting for ${name}… ${v.why||""}`;
+  $("#ghOn").checked=v.saved===1||(v.saved!==0&&!!v.policy);
+  const saved=v.saved===1?"on":v.saved===0?"off":"unknown";
+  const route=["No feedback source available","Classic virtual controller","Game hooks"][v.feedback]||"Source unknown";
+  const detail=!v.policy?"Preferences take effect when game hooks are enabled.":
+    !v.input&&!v.vibration?"No input or vibration requested.":
+    v.attached?`Attached to ${name}. ${who} Vibration updates · ${v.vcalls||0}. `+
+      (v.audio?(v.hap_ports||v.spk_ports?`Haptics ports · ${v.hap_ports}, speaker ports · ${v.spk_ports}, audio blocks · ${v.a_calls} (muted ${v.a_muted}). Haptics level · ${v.hap_l}/${v.hap_r}.`
+        :"No DualSense audio ports detected. If the game was already running, restart it."):""):
+    v.state===3?`Could not attach to ${name}. ${v.why||""}`:v.state===2?v.why||"Checking game connection…":
+    !name?"Waiting for a game.":`Waiting for ${name}… ${v.why||""}`;
+  $("#ghStatus").textContent=`Saved switch ${saved}. Service ${v.policy?"running":"stopped"}. ${route}. ${detail}`;
+  return v;
 }
 async function setHooks(q){
-  hooksBusy=true;
-  try{await api("/api/gamehooks?"+q,{method:"POST"});await paintHooks();return true}
+  if(hooksBusy)return false;
+  hooksBusy=true;++hooksGeneration;
+  try{await api("/api/gamehooks?"+q,{method:"POST"})}
   catch(e){toast(e.message||"Setting failed");return false}
   finally{hooksBusy=false}
+  return await paintHooks()||{};
 }
 $("#ghOn").onchange=async e=>{
   const on=e.target.checked;
   if(on&&!confirm("Enable experimental game hooks? This patches the running game's controller code so PS5 vibration and haptics reach the Steam Controller. Leave it off if a game becomes unstable.")){e.target.checked=false;return}
-  hooksBusy=true;
+  hooksBusy=true;++hooksGeneration;
   try{const message=await api("/api/gamehooks?hooks="+(on?1:0),{method:"POST"});toast(message);hooksBusy=false;await paintHooks()}
   catch(error){toast(error.message||"Game-hook toggle failed");e.target.checked=!on;hooksBusy=false;await paintHooks()}
 };
@@ -1604,7 +1643,11 @@ $("#ghIn").onchange=async e=>{if(!await setHooks("input="+(e.target.checked?1:0)
 $("#ghVib").onchange=async e=>{if(!await setHooks("vibration="+(e.target.checked?1:0)))e.target.checked=!e.target.checked};
 $("#ghMode").onchange=async e=>{if(!await setHooks("mode="+e.target.value))await paintHooks()};
 $("#ghAud").onchange=async e=>{if(await setHooks("audio="+(e.target.checked?1:0)))toast("Restart the game for this to take effect")};
-$("#ghRec").onclick=async()=>{if(await setHooks("input=0&vibration=1&audio=1&mode=2"))toast("Recommended settings applied — restart the game")};
+$("#ghRec").onclick=async()=>{
+  const v=await setHooks("input=0&vibration=1&audio=1&mode=2");
+  if(v)toast(v.policy?"Preferences saved. Restart the game to apply audio settings.":
+    v.policy===0?"Preferences saved. Game hooks are still off.":"Preferences saved. Check the game hooks switch.");
+};
 setInterval(()=>{if(!$("#tab-help").hidden){paintHooks();paintDs()}},1000);
 
 /* ── DualSense hand-off ── */

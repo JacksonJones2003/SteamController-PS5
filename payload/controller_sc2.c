@@ -269,11 +269,11 @@ void sc2_set_paused(int on) {
         sc2_haptic_rumble_set(0, 0);
         sc2_haptic_rumble_for(0x8000, 0x8000, 450);      /* one long buzz */
         LOG("sc2: Puckbridge paused\n");
-        if (sc2_notify_fn) sc2_notify_fn("Puckbridge paused. Your DualSense works as normal. Hold the ... button for 5 seconds to resume.");
+        if (sc2_notify_fn) sc2_notify_fn("SteamController-PS5 paused. Your DualSense works as normal. Hold the ... button for 5 seconds to resume.");
     } else {
         sc2_haptic_rumble_for(0x8000, 0x8000, 120);      /* short buzz */
         LOG("sc2: Puckbridge resumed\n");
-        if (sc2_notify_fn) sc2_notify_fn("Puckbridge resumed.");
+        if (sc2_notify_fn) sc2_notify_fn("SteamController-PS5 resumed.");
     }
     pthread_mutex_unlock(&g_pause_transition_lock);
 }
@@ -346,9 +346,9 @@ static void battery_report(uint8_t raw_state, uint8_t raw_level) {
         LOG("sc2: battery %d%% (%s)\n", lvl,
             state == SC2_BATT_CHARGING ? "charging" : state == SC2_BATT_FULL ? "charged" : "on battery");
     const char *m = changes & SC2_STATUS_BATTERY_WARN_5
-        ? "Puckbridge: Steam Controller battery at 5%. Charge it soon."
+        ? "SteamController-PS5: Steam Controller battery at 5%. Charge it soon."
         : changes & SC2_STATUS_BATTERY_WARN_15
-        ? "Puckbridge: Steam Controller battery low (15%)." : NULL;
+        ? "SteamController-PS5: Steam Controller battery low (15%)." : NULL;
     if (m && sc2_notify_fn) sc2_notify_fn(m);
 }
 

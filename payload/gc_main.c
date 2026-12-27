@@ -1759,7 +1759,7 @@ main_loop: ;
             if (ds_handoff_take_release() && !sc2_parked && !sc2_pause_is_active()) {
                 sc2_parked = 1; sc2_park_stage = 0;
                 sc2_power_off(fd, sc2_iface);
-                notify("Puckbridge: DualSense in control. Press the Steam button to switch back.");
+                notify("SteamController-PS5: DualSense in control. Press the Steam button to switch back.");
             }
             user_session_snapshot_t users;
             user_session_snapshot(&g_users,&users);
@@ -2128,7 +2128,7 @@ static void *controller_manager_thread(void *arg) {
 
             gp_log("manager: %s at %s → slot[%d]\n", name, path, slot);
             int lazy = (vid==VID_STEAM && (pid==PID_SC2_PUCK || pid==PID_SC2_WIRED));
-            if (!lazy) notify("Puckbridge: %s detected — assign user on screen", name);
+            if (!lazy) notify("SteamController-PS5: %s detected — assign user on screen", name);
 
             /* The assignment lease serializes the PS5 dialog. Slot ownership
              * remains generation-tagged even if that dialog times out. */
