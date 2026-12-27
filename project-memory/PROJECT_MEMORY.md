@@ -1,8 +1,16 @@
 # Project memory — current continuation entry
 
+## 2026-12-27 — v1.7.0-experimental published
+
+GitHub published [v1.7.0-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.7.0-experimental) at 2026-12-27T14:20:04Z from `7678bce27aff2a5578363fabeff05e49284c1631` through [DEV workflow 52121397801](https://github.com/MNeroba/SteamController-PS5/actions/runs/52121397801). The tag resolves to that commit. All seven downloads match their GitHub digests. The single ELF is 2,375,064 bytes with SHA-256 `61135711603ed1d1c70d7112dd5e5ac5fcb875062c82b7ef797c29e78141ea46`. The checksum file, Payload Manager metadata, embedded version and source SHA match.
+
+F127–F217 are included. Before the next source change, run `git status -sb && git ls-remote --tags --refs origin`. For future verification use `make -C tests clean test && make -C tests sanitize && python3 payload/gen_html.py && bash scripts/run_webui_browser.sh`. Physical console testing remains on hold.
+
+After publication, the project retired the 17 earlier experimental tags. Earlier entries record their original names and checksums. Use the recorded source commit IDs for historical comparisons. The current download links point to v1.7.0-experimental.
+
 ## 2026-12-27 — local fixes after v1.6.12
 
-[F208–F217](../docs/development/RELEASE_AUDIT_1.6.12.md) resolved through `28e7a462d2c9af0eda5234fdac852f5a5887b93f`. [Baseline](TEST_LOG.md#recheck-1612) and [results](TEST_LOG.md#fix-208-217). F210 needs a second manual confirmation and F211 was exercised with two synthetic interfaces. Hardware tests remain on hold. Next, prepare the requested cumulative v1.7.0-experimental and validate `python3 scripts/check_changelog.py --version v1.7.0-experimental` before the DEV gates.
+[F208–F217](../docs/development/RELEASE_AUDIT_1.6.12.md) resolved through `28e7a462d2c9af0eda5234fdac852f5a5887b93f`. [Baseline](TEST_LOG.md#recheck-1612) and [results](TEST_LOG.md#fix-208-217). F210 needs a second manual confirmation and F211 was exercised with two synthetic interfaces. Hardware tests remain on hold. These changes shipped in v1.7.0-experimental.
 
 ## 2026-12-27 — v1.6.12-experimental published
 

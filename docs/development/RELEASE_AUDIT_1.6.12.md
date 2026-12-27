@@ -1,5 +1,7 @@
 # Повторный аудит v1.6.12-experimental · 27 декабря 2026
 
+Исправления F208–F217 вошли в [v1.7.0-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.7.0-experimental). [Инструкция](LOADING.md) · [Проверка релиза](DEV_RELEASE.md). Испытания на PS5 не проводились.
+
 ## Исправления F208–F217
 
 Сравнили опубликованный код `24fd7fef31e13db1d49a8678d3ca729ea6af8e1f` с `28e7a462d2c9af0eda5234fdac852f5a5887b93f`. Все десять сценариев прошли на хосте. [Команды и протокол](../../project-memory/TEST_LOG.md#fix-208-217). Номера строк в этой таблице соответствуют исправленной версии в `payload/`.

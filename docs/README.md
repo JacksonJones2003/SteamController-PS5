@@ -1,8 +1,8 @@
 # Documentation
 
-The [v1.6.12 follow-up audit (Russian)](development/RELEASE_AUDIT_1.6.12.md) compares F197–F207 across two release tags. It records the [F208–F217 fixes](development/RELEASE_AUDIT_1.6.12.md#исправления-f208f217) and the limits of host testing.
+The [v1.7.0-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.7.0-experimental) prerelease combines the December 27 updates and F127–F217. See the [loading guide](development/LOADING.md) for first launch and phone setup, the [changelog](../CHANGELOG.md#v170-experimental) for changes and [release evidence](development/DEV_RELEASE.md) for verified downloads. Physical PS5 behavior remains unverified.
 
-The [v1.6.12-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.12-experimental) prerelease includes F197–F207. See the [loading guide](development/LOADING.md) for first launch and phone setup, the [changelog](../CHANGELOG.md) for changes and [release evidence](development/DEV_RELEASE.md) for verified downloads. Physical PS5 behavior remains unverified.
+The [v1.6.12 follow-up audit (Russian)](development/RELEASE_AUDIT_1.6.12.md) compares F197–F207 across two source revisions. It records the [F208–F217 fixes](development/RELEASE_AUDIT_1.6.12.md#исправления-f208f217) and the limits of host testing.
 
 The [1.6.11 follow-up audit (Russian)](development/RELEASE_AUDIT_1.6.11.md) covers F197–F203. The [first-launch and phone audit (Russian)](development/FIRST_LAUNCH_AUDIT_1.6.11.md) covers the ELF contents, filesystem layout, Media registration, QR pairing and F204–F207. The [1.6.10 follow-up audit (Russian)](development/RELEASE_AUDIT_1.6.10.md) covers F187–F196.
 

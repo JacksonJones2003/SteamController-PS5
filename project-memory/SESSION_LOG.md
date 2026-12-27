@@ -1802,3 +1802,7 @@ Confirmed reported scenarios against the released source and compared pinned pro
 ## 2026-12-27 UTC — v1.7.0-experimental preparation
 
 Owner confirmed the experimental suffix and requested one cumulative prerelease covering December 27, followed by removal of earlier tags and a README refresh. Prepared the version, workflow default, Payload Manager metadata, loading guide and cumulative changelog. Earlier builds are in main history. The v1.6.12 review is closed through 28e7a46. Await exact-source CI and DEV verification before changing downloads or retiring tags. Hardware testing remains on hold.
+
+## 2026-12-27 UTC — v1.7.0-experimental published
+
+GitHub published [v1.7.0-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.7.0-experimental) at 2026-12-27T14:20:04Z from `7678bce27aff2a5578363fabeff05e49284c1631` through [DEV workflow 52121397801](https://github.com/MNeroba/SteamController-PS5/actions/runs/52121397801). The tag resolves to that commit. All seven downloads match their GitHub digests. The single ELF is 2,375,064 bytes with SHA-256 `61135711603ed1d1c70d7112dd5e5ac5fcb875062c82b7ef797c29e78141ea46`. The checksum file, Payload Manager metadata, embedded version and source SHA match. F127–F217 included. Physical testing NOT_RUN. Verified 119 original files and a Git bundle locally before retiring the 17 previous public tags. Two private backup pointers remain outside refs/tags. Refreshed README links after verifying the published assets.

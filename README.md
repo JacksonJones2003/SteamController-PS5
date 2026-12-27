@@ -4,7 +4,7 @@
 
 ![Steam Controller on PS5. A Steam Controller 2026 connects through the payload as a virtual DualSense.](docs/images/remap/hero.png)
 
-[![Download v1.6.12 Experimental](https://img.shields.io/badge/Download-v1.6.12_Experimental-4f73db)](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.12-experimental)
+[![Download v1.7.0 Experimental](https://img.shields.io/badge/Download-v1.7.0_Experimental-4f73db)](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.7.0-experimental)
 [![USB-C and Valve Puck](https://img.shields.io/badge/Connection-USB--C_%2B_Valve_Puck-267a68)](#quick-start)
 [![GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-8555b6)](LICENSE)
 
@@ -40,7 +40,7 @@ One ELF combines the December 27 updates from v1.6.6 through v1.6.12 and the fin
 - **Input and vibration.** Switching games clears held Toggle buttons. The USB reader handles input before feedback, preserves pending motor stops and keeps late game vibration from cancelling the pause signal.
 - **Diagnostics.** Check which settings are running, which were saved and whether each vibration channel confirmed a stop.
 
-[Full changelog](CHANGELOG.md#v170-experimental)
+[Full changelog](CHANGELOG.md#v170-experimental) · [Build and test results](https://github.com/MNeroba/SteamController-PS5/actions/runs/52121397801)
 
 ## Visual remapping
 
@@ -57,18 +57,18 @@ The host preview shows the current source. The four separate views highlight eve
 
 ## Quick start
 
-1. Download the current experimental ELF and its matching checksum. [ELF](https://github.com/MNeroba/SteamController-PS5/releases/download/dev/v1.6.12-experimental/SteamController-PS5-v1.6.12-experimental.elf) · [SHA-256 file](https://github.com/MNeroba/SteamController-PS5/releases/download/dev/v1.6.12-experimental/SteamController-PS5-v1.6.12-experimental.elf.sha256)
+1. Download the [v1.7.0-experimental ELF](https://github.com/MNeroba/SteamController-PS5/releases/download/dev/v1.7.0-experimental/SteamController-PS5-v1.7.0-experimental.elf) and its [SHA-256 file](https://github.com/MNeroba/SteamController-PS5/releases/download/dev/v1.7.0-experimental/SteamController-PS5-v1.7.0-experimental.elf.sha256). The ELF includes the settings page and icon. [Release notes](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.7.0-experimental)
 2. Verify the checksum, keep your native DualSense handy, and load the ELF with your compatible development loader. [Loading guide](docs/development/LOADING.md)
-3. Wait for the WebUI ready message and connect your Steam Controller over USB-C or through the official Puck. The ELF includes the interface and icon and creates the Default profile on first launch.
+3. Wait for the WebUI ready message and connect your Steam Controller over USB-C or through the official Puck. On first launch the payload creates the Default profile.
 4. Open **Media → Steam Controller Settings**. After a reboot, start the ELF again before opening the tile. The tile opens settings for a running payload.
 
 **No tile?** On the PS5 itself, open `http://127.0.0.1:8090/` in an available browser. You can use settings there or retry from **Settings & help → PS5 tile → Create tile on PS5**. Automatic registration requires the per-title installer. The optional global fallback requires separate confirmation and may register other staged applications.
 
-If registration times out, check **Media** before trying again. While the first request is still running, a retry shows its status and leaves the installer alone.
+If registration times out, check **Media** before trying again. If you see **Registration already in progress**, wait for the first request to finish.
 
 ### Edit from your phone
 
-With your PS5 and phone on the same trusted home network, open **On phone → Enable phone access** in the WebUI. Scan the QR code or enter the displayed IP address and port, then enter the two groups of four digits shown on the console. On your phone, select **Default** or another existing profile. Choose **Save changes** and wait for **Saved**. The payload reloads the active profile without a restart.
+Connect your phone and PS5 to the same trusted home network. On the console, open **On phone → Enable phone access** in the WebUI. Scan the QR code or enter the displayed IP address and port, then enter the two groups of four digits shown on the console. On your phone, select **Default** or another existing profile. Choose **Save changes** and wait for **Saved**. The payload reloads the active profile without a restart.
 
 ![Phone setup popup with QR code, full IPv4 address and port, and a PIN in two groups of four](docs/images/remap/phone-setup.png)
 

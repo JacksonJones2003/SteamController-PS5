@@ -1,5 +1,13 @@
 # DEV prerelease procedure
 
+## Published v1.7.0-experimental — 2026-12-27
+
+GitHub published [v1.7.0-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.7.0-experimental) at 2026-12-27T14:20:04Z from `7678bce27aff2a5578363fabeff05e49284c1631` through [DEV workflow 52121397801](https://github.com/MNeroba/SteamController-PS5/actions/runs/52121397801). The tag resolves to that commit. All seven downloads match their GitHub digests. The single ELF is 2,375,064 bytes with SHA-256 `61135711603ed1d1c70d7112dd5e5ac5fcb875062c82b7ef797c29e78141ea46`. The checksum file, Payload Manager metadata, embedded version and source SHA match.
+
+All four push checks passed before dispatch on the same commit ([Host](https://github.com/MNeroba/SteamController-PS5/actions/runs/52121014274), [PS5 cross-build](https://github.com/MNeroba/SteamController-PS5/actions/runs/52121014251), [secret scan](https://github.com/MNeroba/SteamController-PS5/actions/runs/52121014268), [Actions smoke](https://github.com/MNeroba/SteamController-PS5/actions/runs/52121014293)). The manual workflow repeated host, sanitizer, Chromium, deterministic asset, SDK v0.43 and checksum checks. Physical PS5 and phone testing remain NOT_RUN. The stable release gate remains blocked pending hardware evidence.
+
+After publication, the project retired the 17 earlier experimental tags. Earlier entries record their original names and checksums. Use the recorded source commit IDs for historical comparisons. The current download links point to v1.7.0-experimental.
+
 ## Published v1.6.12-experimental — 2026-12-27
 
 GitHub published [v1.6.12-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.12-experimental) at 2026-12-27T13:25:50Z from `24fd7fef31e13db1d49a8678d3ca729ea6af8e1f` through [DEV workflow 52114879775](https://github.com/MNeroba/SteamController-PS5/actions/runs/52114879775). The tag resolves to that commit. All seven downloads match their GitHub digests. The single ELF is 2,374,216 bytes with SHA-256 `67c24c371215c050cdff08157bf71b71ced187795db0338f05b7b79e71e123af`. The checksum file, Payload Manager metadata, embedded version and source SHA match.
