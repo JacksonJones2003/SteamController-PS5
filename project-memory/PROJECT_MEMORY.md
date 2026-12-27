@@ -1,5 +1,9 @@
 # Project memory — current continuation entry
 
+## 2026-12-27 — local release review
+
+See [audit](../docs/development/RELEASE_AUDIT_2026-12-27.md) and [issues](ISSUES.md). Next work is host regression coverage for two DEV blockers, stale policy rewrites and PS replay during link loss. Previous release receipts remain historical. No physical tests, publication or product edits in the audit.
+
 ## Current — v1.6.5-experimental / Issue #12 (2026-12-01)
 
 Published [v1.6.5-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.5-experimental) from `3e4b3702a0c868a6e0ab2905935c57204183f946` after exact-source Host, PS5 and secret-scan success and repeated DEV normal/ASan/UBSan/Chromium/asset/SDK/checksum gates. The one ELF is 2,311,904 bytes, SHA-256 `0008fe0bda1d992a2f099e3a9f16efb5e2ebc9c7198a92e2f5d5186c7ca81857`. Issue #12 received [a short fix and log request](https://github.com/MNeroba/SteamController-PS5/issues/12#issuecomment-7302025646). The identified source-level first-run bug was PID-lock open before `/data/ghostpad` existed; its role in the reporter's FW 13.60 run remains unconfirmed. See [CURRENT_STATUS](CURRENT_STATUS.md), [TEST_LOG](TEST_LOG.md), [SESSION_LOG](SESSION_LOG.md) and the [regression audit](../docs/development/ISSUE12_REGRESSION_AUDIT_2026-12-01.md). Physical H-13 remains NOT_RUN. Next: collect the exact released ELF's sanitized logs and run controlled console tests; no global installation or FW compatibility claim was made.

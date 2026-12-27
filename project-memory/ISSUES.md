@@ -395,3 +395,13 @@ Downloaded assets and GitHub metadata are retained in output/dev9-published. Rel
 ## 2026-11-28 — WebUI shoulder outlines
 
 **Resolved on host.** DualSense's rear highlight extended into the white shell and missed the curved bumper/trigger seam. The browser regression reproduces the mismatched hit regions and confirms the calibrated SVG paths. All four views have updated README images. Physical browser behavior remains H-09 / `NOT_RUN`.
+
+## 2026-12-27 — P0-RUNTIME-POLICY-01, open, blocks DEV
+
+At `f89f3dc903d4acb9b6c99b864bc911bc086b3c1a`, disabling previously enabled hooks and changing the bridge rewrites the old enabled bit. A failed policy write can also return “Game hooks disabled”. Reproduced on host with temporary files and worker stubs. See [F127](../docs/development/RELEASE_AUDIT_2026-12-27.md#f127). Require one serialized policy authority and checked persistence/rollback before removing the manifest blocker. This concerns the next package from this tree. No publication or console change.
+
+## 2026-12-27 — P0-LINK-NEUTRAL-01 and profile/UI follow-ups
+
+P0-LINK-NEUTRAL-01 blocks DEV. Host replay with a mock ready slot showed the pending PS bit overlaid on a neutral report at link loss. An invalid known input can also set the link and live status true. See [F128](../docs/development/RELEASE_AUDIT_2026-12-27.md#f128). Require zero output buttons without replay or binding on loss and valid input before recovery. Native behavior NOT_RUN.
+
+Open P1/P2 items and acceptance cases [F129–F138](../docs/development/RELEASE_AUDIT_2026-12-27.md#f129) cover profile state, saves, diagnostics, feedback and UI. These do not resolve GitHub issues #10–12.

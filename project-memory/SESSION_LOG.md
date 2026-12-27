@@ -1662,3 +1662,9 @@ Published [v1.6.3-experimental](https://github.com/MNeroba/SteamController-PS5/r
 
 - Read all three open issues and their comments through the connected GitHub account. #12 already had the current v1.6.5 response. #10 and #11 still pointed to v1.6.2/v1.6.4 and had no new reporter retest.
 - Posted [#10 follow-up](https://github.com/MNeroba/SteamController-PS5/issues/10#issuecomment-7302491976) with the exact v1.6.5 ELF checksum, hooks-enabled GTA VI test request and a clear distinction between classic rumble and PS5-native feedback. Posted [#11 follow-up](https://github.com/MNeroba/SteamController-PS5/issues/11#issuecomment-7302493470) with current build, owned-staging recovery, unchanged global-consent scope and FW 13.20 Media test request. #10/#11/#12 remain open pending physical evidence. No code or hardware tests in this issue-review step.
+
+## 2026-12-27 — host-only release and WebUI review
+
+Reviewed clean main f89f3dc903d4acb9b6c99b864bc911bc086b3c1a, identical payload to published 3e4b370. GitHub has no open PR, #2 superseded, #10–12 still open without a new retest. Both upstream HEADs match ADR-001. [F127–F138](../docs/development/RELEASE_AUDIT_2026-12-27.md) record host evidence and remaining limits. Added both P0 entries to the local DEV policy. No runtime edits, console use, push, publication or GitHub comments.
+
+Next host step from the repository root, if the local audit attachment is available, run `d=$(mktemp -d) && unzip -q output/playwright/release-audit-2026-12-27.zip -d "$d" && bash "$d/probes/run.sh"`. Add regression assertions for F127 to tests/test_game_hooks.c with production policy updates and F128 to the controller/slot host fixtures. Run `make -C tests clean test && make -C tests sanitize`. Keep both blockers until their fixes are verified. No console tests requested.

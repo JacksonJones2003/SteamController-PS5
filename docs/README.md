@@ -1,5 +1,7 @@
 # Documentation
 
+[2026-12-27 release audit (Russian)](development/RELEASE_AUDIT_2026-12-27.md) records two new DEV blockers on the v1.6.5 code and host reproductions. Published assets are unchanged.
+
 Published **v1.6.5-experimental**: [loading and first-run tile](development/LOADING.md), [Issue #12 regression audit](development/ISSUE12_REGRESSION_AUDIT_2026-12-01.md), [mechanism audit and fixes](development/MECHANISM_AUDIT_2026-11-27.md), [raw-HID contract and safety policy](development/RAW_HID_REPORT.md). The previous 1.0.0 receipt remains historical.
 
 The [v1.6.5-experimental prerelease](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.5-experimental) fixes the identified first-run source regression. FW 13.60 hardware behavior remains unverified.

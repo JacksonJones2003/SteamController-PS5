@@ -303,3 +303,7 @@ New host regression covers ABI/encoding, finite quaternion, unknown bits, open/A
 ## 2026-11-28 — WebUI contour alignment
 
 `VERIFIED_CODE` / `VERIFIED_HOST_TEST`: the checkout started at `dd57df9b26e0ddaef69d0dd7db0ba3ce5d85cf93` with a local rounded-rectangle rear geometry edit. It clipped the curved gap visibly and treated points on DualSense triggers as bumpers. The checked geometry now uses photo-aligned paths in `payload/web/controllers/layouts.json:425` (layout blob `17a339fc7b75cb6fa2d298201902a7e6e69041be`) and the existing renderer in `payload/web/index.html:770`. Regression probes and mobile touches agreed across both sides. See TEST_LOG.
+
+## 2026-12-27 — F127–F138, source and host release audit
+
+[Full evidence, pinned source links and acceptance checks](../docs/development/RELEASE_AUDIT_2026-12-27.md) for [f89f3dc](https://github.com/MNeroba/SteamController-PS5/tree/f89f3dc903d4acb9b6c99b864bc911bc086b3c1a). F127 policy re-enable/write failure and F128 neutral PS replay/false reconnect are VERIFIED_HOST_TEST with platform substitutes and block DEV locally. F129–F133 cover inactive-profile reset, deleted override, conflict confirmation, list loading and haptic UI. F134 is a VERIFIED_CODE scheduling risk without measured device timing. F135–F138 cover policy reporting, offline/phone telemetry, feedback source and mobile target geometry. All physical effects remain unverified. No upstream code was copied.

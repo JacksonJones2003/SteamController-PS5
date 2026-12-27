@@ -1,5 +1,9 @@
 # Current — published v1.6.5-experimental (2026-12-01)
 
+## 2026-12-27 — release audit, local DEV packaging blocked
+
+[Audit F127–F138](../docs/development/RELEASE_AUDIT_2026-12-27.md) on main `f89f3dc903d4acb9b6c99b864bc911bc086b3c1a`. P0-RUNTIME-POLICY-01 and P0-LINK-NEUTRAL-01 are open in the local DEV manifest. No payload change. Start with a failing disable → bridge → reload test in `tests/test_game_hooks.c` using the production policy update path. Check for zero PS on loss before reconnect work. Console tests and release remain blocked.
+
 ## Issue #12 release and next action
 
 Published [v1.6.5-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.5-experimental) from `3e4b3702a0c868a6e0ab2905935c57204183f946` by [DEV workflow 46584215758](https://github.com/MNeroba/SteamController-PS5/actions/runs/46584215758). Seven downloaded assets and the single ELF (2,311,904 bytes; SHA-256 `0008fe0bda1d992a2f099e3a9f16efb5e2ebc9c7198a92e2f5d5186c7ca81857`) were verified. This release fixes the clean-install `/data/ghostpad` / PID-lock ordering, rotates logs after the lock, keeps kernel diagnostics when file logs fail, and dynamically resolves optional RemoteSetting. Rumble stops on API errors and controller loss. Media registration retries only owner-marked assets and keeps separate loopback confirmation for AppInstallAll. Full comparison, ELF imports, AppInstUtil signature evidence and log collection: [Issue #12 audit](../docs/development/ISSUE12_REGRESSION_AUDIT_2026-12-01.md). Exact-source Host/PS5/secret CI and repeated DEV gates passed. FW 13.60 runtime remains NOT_RUN.
