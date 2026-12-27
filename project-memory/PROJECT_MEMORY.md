@@ -1,5 +1,9 @@
 # Project memory — current continuation entry
 
+## 2026-12-27 — follow-up audit of 06fa8d7
+
+[Report](../docs/development/RELEASE_AUDIT_1.6.7.md) and [host observations](TEST_LOG.md#recheck-167). F150–F156 reproduced locally. F157 concerns the stop route after a method change. Motor behavior remains unknown. No firmware or console work. See [current status](CURRENT_STATUS.md) for the first USB regression test when repairs are requested.
+
 ## 2026-12-27 — v1.6.7-experimental published
 
 [v1.6.7-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.7-experimental) is the current experimental build from `06fa8d7c831ee21de0ff26f65972e68f49894bc9`. See [current status](CURRENT_STATUS.md) and [release evidence](../docs/development/DEV_RELEASE.md). Physical PS5 verification remains NOT_RUN. The stable release gate and firmware compatibility status are unchanged.

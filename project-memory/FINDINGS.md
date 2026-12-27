@@ -319,3 +319,7 @@ VERIFIED_CODE and VERIFIED_HOST_TEST. [93c04c4](https://github.com/MNeroba/Steam
 ## 2026-12-27 — F139–F149 local disposition
 
 VERIFIED_CODE, VERIFIED_HOST_TEST and VERIFIED_PS5_BUILD for 642bf48. [Individual changes and reference pins](../docs/development/RELEASE_AUDIT_1.6.6.md), [negative and positive tests](TEST_LOG.md#fixes-139-149). No physical verification. The 93c04c4 findings remain historical evidence.
+
+## 2026-12-27 UTC — v1.6.7 follow-up
+
+VERIFIED_CODE and VERIFIED_HOST_TEST on [06fa8d7](https://github.com/MNeroba/SteamController-PS5/tree/06fa8d7c831ee21de0ff26f65972e68f49894bc9) against 93c04c4. [F150–F157 with source lines, impact, reference pins and checks](../docs/development/RELEASE_AUDIT_1.6.7.md) · [test log](TEST_LOG.md#recheck-167). F150–F152 regress changing rumble fallback, transient title errors and pending Game Hooks reads. F153–F156 predate this tag. F157 has a verified route change and a HYPOTHESIS about physical effect. No independent hardware confirmation.

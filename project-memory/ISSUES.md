@@ -417,3 +417,7 @@ P0-RUNTIME-POLICY-01 and P0-LINK-NEUTRAL-01 RESOLVED in code and host tests at `
 ## 2026-12-27 — F139–F149 resolved locally
 
 [Corrected source 642bf48 and remaining hardware limitations](../docs/development/RELEASE_AUDIT_1.6.6.md). Local regressions pass. The original observations still apply to the published tag. Deletion without the current profile revision now returns 409. Physical confirmation stays on hold.
+
+## 2026-12-27 UTC — 1.6.7 audit, local findings open
+
+[Evidence for 06fa8d7](../docs/development/RELEASE_AUDIT_1.6.7.md). P1 F150 changing Auto fallback, F151 unintended Toggle reset, F153 wrong visible save target, F154 premature stop acknowledgement, F155 lost stop retry. P2 F152 blocked status and F156 stale editor after deletion. P2 F157 physical effect unknown. No GitHub issue state changed. Start with F150 in tests/test_usb_helpers.c when fixes are requested.
