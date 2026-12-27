@@ -69,6 +69,8 @@ nav.tabs button[aria-selected=true]{background:var(--panel2);border-color:var(--
 
 /* cards & sections */
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+#profileFields{min-width:0;margin:0;padding:0;border:0}
+#profileFields[disabled]{opacity:.5;pointer-events:none}
 .sec{margin:0 0 28px;scroll-margin-top:calc(var(--hh) + var(--sub) + 10px)}
 .sech{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 10px;padding:0 2px}
 .sech h2{font-size:1.15rem}
@@ -285,6 +287,8 @@ pre.log{white-space:pre-wrap;word-break:break-word;background:var(--panel2);bord
 @media (max-width:980px){
   .grid{grid-template-columns:minmax(0,1fr)}
   .pad{position:static}
+}
+@media (max-width:1152px){
   .brand small{display:none}
   .head{height:auto;flex-wrap:wrap;padding-top:10px;padding-bottom:10px;gap:10px}
   nav.tabs{order:3;width:100%}
@@ -396,6 +400,7 @@ dialog.profile-guard::backdrop{background:#0009}
       <button data-sec="buttons">Buttons</button><button data-sec="sticks">Sticks &amp; trackpads</button><button data-sec="gyro">Gyro &amp; motion</button><button data-sec="flick">Flick stick</button><button data-sec="triggers">Trigger feedback</button><button data-sec="timing">Shift &amp; timing</button>
     </div></nav>
 
+    <fieldset id="profileFields" disabled inert>
     <section class="sec" data-sec="buttons" id="sec-buttons">
       <div class="sech"><h2>Buttons</h2><small>Press a button on the controller to find it, or select one here to change what it does.</small></div>
       <div class="card controller-workspace">
@@ -490,6 +495,7 @@ dialog.profile-guard::backdrop{background:#0009}
         <div data-sl="TURBO_MS" class="full"><b>Turbo speed</b><small>Time between repeats while a turbo button is held</small></div>
       </div></div>
     </section>
+    </fieldset>
   </section>
 
   <!-- GAMES -->
@@ -789,6 +795,7 @@ const phoneClient=!["localhost","127.0.0.1"].includes(location.hostname);
 let phoneToken=phoneClient?srecall("pb.phone")||"":"",portalStarted=false;
 document.body.classList.toggle("phone-client",phoneClient);
 $("#phoneOpen").hidden=phoneClient;
+if(phoneClient)$("#sec-buttons small").textContent="Tap a button on the diagram or choose it from All button assignments.";
 function showPhonePair(message=""){
   phoneToken="";sstore("pb.phone","");
   $("#phonePairNote").textContent=message;
@@ -866,7 +873,11 @@ function hashOf(){let h="#"+tab;if(tab==="remap")h+="/profile="+encodeURICompone
 function syncHash(push){const h=hashOf();store("pb.loc",h);if(location.hash===h)return;
   try{history[push?"pushState":"replaceState"](push?null:history.state,"",h)}catch(e){location.hash=h}}
 const hh=()=>$("header").offsetHeight;
-function measure(){document.documentElement.style.setProperty("--hh",hh()+"px")}
+function measure(){
+  const style=document.documentElement.style,height=hh()+"px";
+  if(style.getPropertyValue("--hh")!==height)style.setProperty("--hh",height);
+}
+if(typeof ResizeObserver==="function")new ResizeObserver(measure).observe($("header"));
 addEventListener("resize",measure);
 function showTab(t,push){if(!TABS.includes(t))t="remap";
   if(t!==tab)saveScroll();tab=t;
@@ -886,21 +897,26 @@ $("nav.tabs").addEventListener("keydown",e=>{
 function switchTab(t){showTab(t,true)}
 function secTop(el){return el.getBoundingClientRect().top+scrollY-hh()-parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sub"))-10}
 let pinT=0; /* after a programmatic scroll, keep the chosen section until the user scrolls */
-function goSec(id,instant){const el=$(`#tab-${tab} [data-sec="${id}"]`);if(!el)return;sec[tab]=id;paintSub();syncHash(false);
+// Both the navigation button and its content have data-sec.
+function sections(){return [...$$(`#tab-${tab} section[data-sec]`)]}
+function goSec(id,instant){const el=sections().find(s=>s.dataset.sec===id);if(!el)return;sec[tab]=id;paintSub();syncHash(false);
   const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;pinT=Date.now()+(instant||reduce?1200:2500);scrollTo({top:Math.max(0,secTop(el)),behavior:instant||reduce?"auto":"smooth"})}
 function paintSub(){$$(`#tab-${tab} nav.sub button`).forEach(b=>{const on=b.dataset.sec===sec[tab];b.setAttribute("aria-current",on?"true":"false");
   if(on){const c=b.parentElement;c.scrollLeft=b.offsetLeft-(c.clientWidth-b.offsetWidth)/2}})}
 $$("nav.sub button").forEach(b=>b.onclick=()=>goSec(b.dataset.sec));
 let rafS=0,tScroll=0;
 addEventListener("scroll",()=>{if(rafS)return;rafS=requestAnimationFrame(()=>{rafS=0;if(Date.now()>=pinT)trackSec();clearTimeout(tScroll);tScroll=setTimeout(saveScroll,150)})},{passive:true});
-function trackSec(){const secs=[...$$(`#tab-${tab} [data-sec]`)];if(!secs.length)return;
+function trackSec(){const secs=sections();if(!secs.length)return;
   const th=hh()+parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sub"))+40;let a=secs[0];
   if(scrollY+innerHeight>=document.documentElement.scrollHeight-2)a=secs[secs.length-1];
   else secs.forEach(s=>{if(s.getBoundingClientRect().top<=th)a=s});
+  // Two settings cards can share a row. Keep the chosen sibling active.
+  const current=secs.find(s=>s.dataset.sec===sec[tab]);
+  if(current&&Math.abs(current.getBoundingClientRect().top-a.getBoundingClientRect().top)<1)return;
   if(sec[tab]!==a.dataset.sec){sec[tab]=a.dataset.sec;paintSub();syncHash(false)}}
 function saveScroll(){scrolls[tab]=scrollY;sstore("pb.scroll",JSON.stringify(scrolls))}
 function restoreScroll(){const y=scrolls[tab];pinT=Date.now()+1200;
-  if(y!=null){scrollTo({top:y,behavior:"auto"});setTimeout(()=>{if(Date.now()<pinT&&Math.abs(scrollY-y)>2)scrollTo({top:y,behavior:"auto"})},400);if(!sec[tab]){pinT=0;trackSec()}}
+  if(y!=null){scrollTo({top:y,behavior:"auto"});if(!sec[tab]){pinT=0;trackSec()}}
   else if(sec[tab])goSec(sec[tab],true);else{scrollTo({top:0,behavior:"auto"});pinT=0;trackSec()}}
 addEventListener("popstate",()=>applyLoc(parseHash(history.state?.profileLocation||location.hash),false));
 async function applyLoc(l,push){
@@ -1056,7 +1072,14 @@ function paintSl(k,src){const s=SL[k],sc=s.scale||1,v=slVal(k),r=$("#r_"+k),n=$(
   h.textContent=s.hint?s.hint(v):"";h.hidden=!h.textContent}
 
 /* ── options ── */
-function segRender(seg,items,val,on){seg.innerHTML="";items.forEach(([v,l])=>{const b=document.createElement("button");b.type="button";b.textContent=l;b.setAttribute("aria-pressed",val===v);b.onclick=()=>on(v);seg.appendChild(b)})}
+function segRender(seg,items,val,on){
+  // These option lists are fixed. Reuse each node so keyboard focus survives.
+  items.forEach(([v,label],i)=>{
+    let b=seg.children[i];
+    if(!b){b=document.createElement("button");b.type="button";b.textContent=label;seg.appendChild(b)}
+    b.setAttribute("aria-pressed",val===v);b.onclick=()=>on(v);
+  });
+}
 function renderOpts(){
   $$(".seg[data-k]").forEach(seg=>{const k=seg.dataset.k;segRender(seg,PADS,cur[k],v=>{cur[k]=v;renderOpts();dirty()})});
   $$("input[type=checkbox][data-k]").forEach(i=>{i.checked=cur[i.dataset.k]==="1";i.onchange=()=>{cur[i.dataset.k]=i.checked?"1":"0";dirty()}});
@@ -1089,6 +1112,7 @@ const ACTS=[["","Press","Sends these while held. Pick several for a combo."],
 let draft={},act="",sheetAddOutput=null;
 function actsFor(k){return ACTS.filter(a=>a[0]!==".full"||k==="LT"||k==="RT").filter(a=>a[0]!==".shift"||cur.SHIFT&&cur.SHIFT!=="NONE"&&cur.SHIFT!==k)}
 function openSheet(k,options={}){
+  if(!saved)return;
   if(k===RESERVED){showCaption(k);toast("… is reserved: hold it for 5 seconds to pause or resume SteamController-PS5");return}
   selectedKey=k;
   if(cur.SHIFT===k){sheetKey=null;paintPad();showCaption(k);toast(LABEL[k]+" is the Shift modifier; choose another Shift button before editing its output.");return}
@@ -1102,7 +1126,7 @@ function openSheet(k,options={}){
 }
 function setBackgroundInert(on){
   for(const el of document.querySelectorAll("body > header, body > .wrap, body > .savebar"))
-    if(on)el.setAttribute("inert","");else el.removeAttribute("inert");
+    el.toggleAttribute("inert",on||(el.id==="savebar"&&!isDirty()));
 }
 document.addEventListener("focusin",e=>{
   if(!$("#sheet").classList.contains("show"))return;
@@ -1219,6 +1243,7 @@ async function loadAuthorized(id,ticket,stamp,push=true){
     ++editorGeneration;editorRevision=revision;editing=id;
     $("#loadError").hidden=$("#conflict").hidden=true;
     cur=loaded;saved=fmt(cur);saveUnconfirmed=false;
+    $("#profileFields").disabled=false;$("#profileFields").removeAttribute("inert");
     $("#profileRecovery").hidden=true;selectEditor();render();
     if(history.state?.profileLocation)history.replaceState(null,"",location.hash);
     syncHash(push);return true;
@@ -1486,13 +1511,15 @@ function renderNow(){
   const img=$("#nowArt img");if(img)img.onerror=()=>{$("#nowArt").textContent=(status.title_name||"?").slice(0,1)};
   $("#nowTitle").textContent=status.title?(status.title_name||status.title):"No game running";
   const b=$("#nowBadge"),a=$("#nowAction");a.hidden=true;
-  if(status.menu){b.innerHTML='<span class="badge lock">Console menu open</span>'}
+  if(phoneClient){b.innerHTML=`<span class="badge ok">Active profile: ${esc(status.active_name||status.active||"Default")}</span>`}
+  else if(status.menu){b.innerHTML='<span class="badge lock">Console menu open</span>'}
   else if(status.override){b.innerHTML=`<span class="badge lock">Locked: ${esc(status.active_name)}</span>`}
   else if(status.title&&status.active!=="default"){b.innerHTML=`<span class="badge ok">Profile attached: ${esc(status.active_name)}</span>`}
   else if(status.title){b.innerHTML='<span class="badge warn">Using Default</span>';a.hidden=false;a.className="primary";a.textContent="Create profile for this game";
     a.onclick=()=>createFor(status.title,status.title_name)}
   else b.innerHTML=`<span class="badge ok">${esc(status.active_name||"Default")}</span>`;
-  $("#nowSub").textContent=status.title?`${status.title} · profiles switch automatically`:"Profiles switch automatically when a game starts.";
+  const mode=phoneClient?"":status.override?"Profile locked":status.title?"Profiles switch automatically":"Profiles switch automatically when a game starts.";
+  $("#nowSub").textContent=[status.title,mode].filter(Boolean).join(" · ");
 }
 
 /* ── live input (no scrolling, no layout shift) ── */
@@ -1523,6 +1550,7 @@ async function poll(){
   }catch(e){lastConn="";$("#dot").classList.remove("on");$("#dot").classList.remove("paused");
     status={offline:true};paintLive(0);paintGyro();paintHap();renderNow();
     $("#batt").hidden=true;lastBatt="";$("#conn").textContent="Backend offline";pollDelay=1200}
+  if(typeof ResizeObserver!=="function")measure();
   $("#pauseBtn").disabled=pauseBusy||!!status.offline;
   polling=false;pollTimer=setTimeout(poll,pollDelay);
 }

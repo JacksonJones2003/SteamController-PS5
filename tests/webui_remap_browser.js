@@ -22,6 +22,58 @@ async (page) => {
   const base = await page.evaluate(() => 'name=Default\n' + Object.entries(DEFAULTS).map(([k,v])=>k+'='+v).join('\n') + '\nSHIFT=L4\nDEADZONE=9\n' + BITS.map(k=>['long','double','shift'].map(a=>k+'.'+a+'=NONE\n').join('')+k+'.turbo=0\n'+k+'.toggle=0\n').join('')+'LT.full=NONE\nRT.full=NONE\n');
   await page.request.post('http://127.0.0.1:8765/api/profile?id=default', {headers:{Authorization:'Bearer preview-only'},data:base});
   await page.reload();await page.waitForFunction(() => saved !== '' && cur.A === 'CROSS');
+  // Portal regression matrix. Each context uses the loopback RAM fixture.
+  {
+    const browser=page.context().browser(),root='http://127.0.0.1:8765/';
+    const consoleTab=await browser.newContext({viewport:{width:1280,height:720},reducedMotion:'reduce'});
+    const tv=await consoleTab.newPage();
+    tv.on('pageerror',error=>errors.push(error.message));
+    let unavailable=true,paused=false;
+    await tv.route('**/api/profile?id=default',r=>unavailable?r.fulfill({status:503,body:'offline'}):r.continue());
+    await tv.route('**/api/status',r=>r.fulfill({json:{connected:1,battery:98,paused:+paused,active:'default',
+      title:'PPSA00001',active_name:'Default',override:'default'}}));
+    await tv.goto(root+'#remap/profile=default/buttons');
+    await tv.locator('#loadError').waitFor();
+    check(await tv.evaluate(()=>{
+      openSheet('A');
+      return !sheetKey&&$('#steamStage').closest('[inert]')&&$('#n_DEADZONE').closest('[inert]')!==null&&
+        !$('#retryLoad').closest('[inert]')&&!$('#prof').closest('[inert]');
+    }),'unloaded profile blocks both diagrams and settings while keeping recovery available');
+    unavailable=false;await tv.locator('#retryLoad').click();
+    await tv.waitForFunction(()=>saved!==''&&$('#nowBadge').textContent.includes('Locked'));
+    check(await tv.evaluate(()=>!$('#steamStage').closest('[inert]')&&!$('#nowSub').textContent.includes('automatically')),
+      'successful first load unlocks editing and manual mode does not promise automatic switching');
+    const visibleSection=(t,id)=>t.evaluate(id=>{
+      const top=document.querySelector('#sec-'+id).getBoundingClientRect().top;
+      return top>=document.querySelector('#tab-'+tab+' nav.sub').getBoundingClientRect().bottom-2&&top<innerHeight-24;
+    },id);
+    for(const id of ['gyro','timing','sticks']){
+      await tv.locator('#tab-remap nav.sub button[data-sec="'+id+'"]').click();
+      check(await visibleSection(tv,id),'Remap scrolls to content for '+id);
+    }
+    await tv.locator('#tabbtn-help').click();
+    for(const id of ['log','ingame','diagnostics']){
+      await tv.locator('#tab-help nav.sub button[data-sec="'+id+'"]').press('Enter');
+      check(await visibleSection(tv,id),'Settings scrolls to content for '+id);
+    }
+    await tv.locator('#tabbtn-remap').click();
+    await tv.waitForTimeout(450);
+    for(const selector of ['.seg[data-k=LPAD]','.seg[data-g=GYRO_AXIS]','.seg[data-g=RSTICK]','#tfxPre']){
+      const option=tv.locator(selector+' button[aria-pressed=false]').first();
+      await option.press('Enter');
+      check(await tv.evaluate(sel=>document.activeElement.matches(sel+' button[aria-pressed=true]'),selector),
+        'keyboard selection retains focus in '+selector);
+    }
+    await tv.locator('#revert').click();
+    paused=true;await tv.waitForFunction(()=>$('#conn').textContent.includes('Paused'));
+    for(const width of [981,1024,1152]){
+      await tv.setViewportSize({width,height:720});
+      check(await tv.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&
+        $('.pill').getBoundingClientRect().right<=innerWidth),'paused status fits width '+width);
+    }
+    await consoleTab.close();
+  }
+  // End portal regression matrix.
   // Separate browser origins mirror the console and phone. The C socket
   // fixture covers real admission; this fixture exercises both UIs and save.
   const phoneUrl='http://192.0.2.10:8765/',pin='53820741',bearer='a'.repeat(64);
@@ -87,6 +139,22 @@ async (page) => {
     check(!await phone.locator('#phonePair').isVisible(),'valid pairing code unlocks the phone editor');
     await phone.waitForFunction(()=>$('#conn').textContent==='Controller connected');
     check(await phone.evaluate(()=>$('#gyroLive').textContent.includes('available on the console')),'phone omitting gyro never implies disconnect');
+    check(await phone.evaluate(()=>$('#nowBadge').textContent.includes('Active profile')&&
+      !$('#nowSub').textContent.includes('automatically')&&!$('#sec-buttons small').textContent.includes('Press a button')),
+      'mobile profile label and touch instructions use only available data');
+    await phone.emulateMedia({reducedMotion:'reduce'});
+    await phone.evaluate(()=>scrollTo(0,2000));await phone.waitForTimeout(150);
+    check(await phone.evaluate(()=>{
+      const nav=$('nav.sub'),rect=nav.getBoundingClientRect();
+      return rect.top>=$('header').getBoundingClientRect().bottom-1&&
+        nav.contains(document.elementFromPoint(innerWidth/2,rect.top+rect.height/2));
+    }),'mobile sticky navigation stays above content after connection wraps the header');
+    await phone.locator('button[data-sec=gyro]').tap();
+    check(await phone.evaluate(()=>{
+      const top=$('#sec-gyro').getBoundingClientRect().top;
+      return top>=$('nav.sub').getBoundingClientRect().bottom&&top<innerHeight-30;
+    }),'touch navigation reaches the actual gyro section');
+    await phone.locator('button[data-sec=buttons]').tap();
     await phone.locator('#steamStage svg:not([hidden]) .ctl[data-k="A"]').tap();
     await phone.locator('#clear').tap();
     await phone.locator('#pick .g-CIRCLE').tap();

@@ -189,3 +189,14 @@ Independent implementations in the existing modules. No copied upstream source o
 | F162, F163 | [LibrePadPS5, api.js:1–18](https://github.com/arwebSE/LibrePadPS5/blob/aab1a4e95fe8602f26573f25560ca9794f5b6dea/web/src/lib/api.js#L1), [useDashboard.js:40–50](https://github.com/arwebSE/LibrePadPS5/blob/aab1a4e95fe8602f26573f25560ca9794f5b6dea/web/src/composables/useDashboard.js#L40), GPLv3 | Request deadline through body consumption, one pending writer and fresh readback. |
 
 Design comparison only. Independent local implementations, including F160 and F161. No upstream code or assets imported.
+
+## WebUI follow-up F166–F176 · 2026-12-27
+
+| Scope | Pinned source | Design comparison |
+|---|---|---|
+| F166 | [Bootstrap ScrollSpy 5.3.3, js/src/scrollspy.js:136–142,203–218](https://github.com/twbs/bootstrap/blob/6e1f75f420f68e1d52733b8e407fc7c3766c9dba/js/src/scrollspy.js#L136), MIT | Associate navigation items with content sections. Measure the latter. |
+| F167, F174 | [Floating UI, packages/dom/src/autoUpdate.ts:199,225–288](https://github.com/floating-ui/floating-ui/blob/267c995f139f2beabf9d38a2e3c5fa2f02ddaddd/packages/dom/src/autoUpdate.ts#L225), MIT | Observe reference element resizing with a feature check. |
+| F173 | [W3C ARIA Practices, radio.js:45–52](https://github.com/w3c/aria-practices/blob/cd214bd34a458293874367971d546c7c08c0e5d7/content/patterns/radio/examples/js/radio.js#L45), W3C | Preserve the selected element and change its state in place. The portal uses native buttons. |
+| F169–F172 | [LibrePadPS5 api.js:1–18](https://github.com/arwebSE/LibrePadPS5/blob/aab1a4e95fe8602f26573f25560ca9794f5b6dea/web/src/lib/api.js#L1), [useDashboard.js:40–50](https://github.com/arwebSE/LibrePadPS5/blob/aab1a4e95fe8602f26573f25560ca9794f5b6dea/web/src/composables/useDashboard.js#L40), GPLv3 | Limit request and body lifetime, serialize changes and read back state. |
+
+Independent local implementations. No external code, libraries or assets incorporated. Profile readiness, pairing display and text for the reduced mobile status follow this project's contracts.
