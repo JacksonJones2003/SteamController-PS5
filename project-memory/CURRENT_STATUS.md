@@ -1,5 +1,9 @@
 # Current — published v1.6.9-experimental (2026-12-27)
 
+## 2026-12-27 — F177–F186 local follow-up
+
+[Resolution matrix](../docs/development/RELEASE_AUDIT_1.6.9.md) · [Verification](TEST_LOG.md#fix-177-186). F177–F185 resolved in local source and F186 paced after repeated dual failures through e144f7e. Earlier open items describe the released 1.6.9 tag. For additional changes in `payload/sc2_haptics.c` run `make -C tests build/test_usb_helpers && tests/build/test_usb_helpers`. For `payload/web/index.html` run `python3 payload/gen_html.py && bash scripts/run_webui_browser.sh` separately from host clean builds. Physical verification remains on hold. No new release or push.
+
 ## 2026-12-27 — repeat audit of v1.6.9-experimental
 
 [Audit with source lines](../docs/development/RELEASE_AUDIT_1.6.9.md) · [Test record](TEST_LOG.md#recheck-169). Reviewed tag ce91470 against 4a432a4. F177–F185 open, F186 an observation. No product, release or hardware changes. If fixes are requested, start with failing Auto interleaving and lost save confirmation tests in `tests/test_usb_helpers.c` and `tests/webui_remap_browser.js`. Run `make -C tests build/test_usb_helpers && tests/build/test_usb_helpers` and `python3 payload/gen_html.py && bash scripts/run_webui_browser.sh` in separate clones. Keep PS5 tests on hold.

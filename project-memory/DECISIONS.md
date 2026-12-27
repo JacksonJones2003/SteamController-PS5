@@ -627,3 +627,9 @@ Preserve a working Auto fallback. On its failure let the next live demand probe 
 ## ADR-078 — WebUI readiness and reconciliation (2026-12-27)
 
 Keep the first editor inert until canonical data arrives. Preserve an initialized editor across transient disconnects. Time out profile and phone requests through body completion. Reconcile uncertain writes through reads only. Keep the one-time pairing display tied to its issuance and remaining lifetime. Derive navigation positions from content after layout and reuse buttons to retain keyboard focus. [Evidence](TEST_LOG.md#webui-fixes-166-176).
+
+## ADR-079 — feedback retries and WebUI confirmation (2026-12-27)
+
+A live level can supersede an attempted stop on its own route. Other outstanding routes keep priority over pulses during bounded stop work. Track failed OUT and successful control transfers separately from overall stop confirmation. Keep one immediate probe after fallback failure and pace further changing Auto levels at 10/20/40 ms when both paths fail. A successful level clears the cooldown. Stops stay independent.
+
+Keep the submitted profile snapshot until resolved. Reconcile only the matching generation and revision, retain newer edits and protect local drafts on uncertain recovery. A newly paired phone refreshes the clean editor. The saved pixel position is tied to viewport dimensions and section. Verify the actual scroll destination at rest. [Comparisons](../docs/PROVENANCE.md) and [results](../docs/development/RELEASE_AUDIT_1.6.9.md).

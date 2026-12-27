@@ -347,3 +347,7 @@ Resolved in d7930ab, d4963d7, e40904b and af3e487. [Resolution matrix](../docs/d
 ## 2026-12-27 — v1.6.9 follow-up
 
 [Open host findings F177–F185](../docs/development/RELEASE_AUDIT_1.6.9.md) · [Tests](TEST_LOG.md#recheck-169). P1 F177 renewed demand bypasses another channel's stop before a pulse, F179 Check save loses the submitted snapshot after another edit. P2 F178 fallback transfer attribution, F180 normalized imports, F181 stale clean profile after phone reconnection, F182 unbounded adjacent requests, F183 misleading lock fallback, F184 orientation restore and F185 stale section highlight. F186 is an observation about OUT retry distribution. Hardware impact unknown. No stable or firmware claims.
+
+## 2026-12-27 — F177–F186 resolved locally
+
+[Resolutions](../docs/development/RELEASE_AUDIT_1.6.9.md) and [host verification](TEST_LOG.md#fix-177-186). F177–F185 closed in local source. F186 immediate first reprobe plus bounded 10/20/40 ms cooldown tested with simulated failures. The release tag retains the original behavior. Actual PS5 motor response, radio, controller and device browser tests NOT_RUN.
