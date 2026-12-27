@@ -469,3 +469,7 @@ F197–F203 closed locally. Open [F204–F207](../docs/development/FIRST_LAUNCH_
 ## 2026-12-27 UTC — First-launch fixes
 
 F204–F207 closed locally by 66f3f9d and 1aa2b04. [Checks](TEST_LOG.md#fix-204-207). Hardware gates and the unresolved intermittent host connection delay remain separate. The published v1.6.11-experimental is unchanged.
+
+## 2026-12-27 UTC — v1.6.12 audit
+
+Open [F208–F217](../docs/development/RELEASE_AUDIT_1.6.12.md). F208 and F213 are first priority. F210 requires a second explicit confirmation during slow registration. F211 depends on multiple eligible interfaces. No P0 identified in the exercised scope. Console and physical phone tests remain NOT_RUN.

@@ -1790,3 +1790,7 @@ Owner requested a prerelease after CI. Updated version, metadata, workflow input
 ## 2026-12-27 UTC — v1.6.12-experimental published
 
 GitHub published [v1.6.12-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.12-experimental) at 2026-12-27T13:25:50Z from `24fd7fef31e13db1d49a8678d3ca729ea6af8e1f` through [DEV workflow 52114879775](https://github.com/MNeroba/SteamController-PS5/actions/runs/52114879775). The tag resolves to that commit. All seven downloads match their GitHub digests. The single ELF is 2,374,216 bytes with SHA-256 `67c24c371215c050cdff08157bf71b71ced187795db0338f05b7b79e71e123af`. The checksum file, Payload Manager metadata, embedded version and source SHA match. F197–F207 included. Physical testing NOT_RUN. Updated verified download links after publication.
+
+## 2026-12-27 UTC — Recheck 1.6.12
+
+Compared both tagged source trees and pinned GitHub references, reran normal and sanitizer host suites, Chromium and isolated WebKit/C reproductions. [Audit](../docs/development/RELEASE_AUDIT_1.6.12.md) and [evidence](TEST_LOG.md#recheck-1612). F208–F217 recorded. Next regression should cover the action shown after a rejected save and re-pair. No runtime edits, deployment or publication.

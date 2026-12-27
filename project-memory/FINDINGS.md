@@ -393,3 +393,20 @@ F197–F203 resolved through d45cec69b36a74ae55db3f0af2006b56bd57ce06. [Fix evid
 ## 2026-12-27 UTC — F204–F207 closed locally
 
 VERIFIED_HOST_TEST at 1aa2b04. Missing Default can be explicitly created on the console, mobile numeric input preserves the first Save tap, manual tile requests stop waiting after eight seconds and New code re-evaluates the private listener. [Tests and negative results](TEST_LOG.md#fix-204-207). No hardware claim.
+
+## 2026-12-27 UTC — v1.6.12 follow-up
+
+[Source lines, controls and remediation criteria](../docs/development/RELEASE_AUDIT_1.6.12.md) · [Test record](TEST_LOG.md#recheck-1612). VERIFIED_HOST_TEST on the two tags. All open. Hardware effects unverified.
+
+| ID | Priority | Compared with 1.6.11 | Observation |
+|---|---|---|---|
+| F208 | P1 | New | After re-pairing from a rejected save, the main Check save button writes the draft. |
+| F209 | P3 | New | Cached status overwrites the new name in Use after a local rename until the next status response. |
+| F210 | P2 | New conditional | After the browser timeout, a second user confirmation can queue another tile registration behind the first. |
+| F211 | P3 | New conditional | New code follows interface order even when both addresses are unchanged. |
+| F212 | P2 | Both | A successful Restore followed by deletion before readback leaves Check save stuck. |
+| F213 | P1 | Both | A directory error at startup skips the title watcher even after Default is created. |
+| F214 | P2 | Both | Failed recovery consumes hard-link backup slots for the same damaged file. |
+| F215 | P2 | Both | Out-of-range input loses the first WebKit Save tap during clamping. |
+| F216 | P3 | Both | Automatic mode leaves both selectors stale after an external active profile rename. |
+| F217 | P2 | Both | A late nonzero sample from an in-flight classic read can displace pause feedback. |
