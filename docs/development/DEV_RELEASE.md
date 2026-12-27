@@ -1,5 +1,11 @@
 # DEV prerelease procedure
 
+## Published v1.6.8-experimental — 2026-12-27
+
+GitHub published [v1.6.8-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.8-experimental) at 2026-12-27T09:58:58Z from `4a432a408bc1657d95cf741be376162f63d4a247` through [DEV workflow 52091183177](https://github.com/MNeroba/SteamController-PS5/actions/runs/52091183177). The tag resolves to the selected source. All seven downloaded assets matched their GitHub digests. The single ELF is 2,353,944 bytes with SHA-256 `399f9a0d0ac36abff28a73d7fdb5df73f0fb9c8480dadcfe0d15736ed82d8cb1`. The checksum file, Payload Manager metadata, embedded version and source SHA match.
+
+Push checks passed on the same commit ([Host](https://github.com/MNeroba/SteamController-PS5/actions/runs/52090888354), [PS5](https://github.com/MNeroba/SteamController-PS5/actions/runs/52090888406), [secret scan](https://github.com/MNeroba/SteamController-PS5/actions/runs/52090888366), [Actions smoke](https://github.com/MNeroba/SteamController-PS5/actions/runs/52090888432)). The manual workflow repeated host, sanitizer, Chromium, deterministic asset, SDK v0.43 and checksum checks. Physical PS5 verification remains NOT_RUN. The stable release gate and firmware compatibility status are unchanged.
+
 ## Published v1.6.7-experimental — 2026-12-27
 
 GitHub published [v1.6.7-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.7-experimental) at 2026-12-27T09:12:23Z from `06fa8d7c831ee21de0ff26f65972e68f49894bc9` through [DEV workflow 52085992318](https://github.com/MNeroba/SteamController-PS5/actions/runs/52085992318). The tag resolves to the selected source. All seven downloaded assets matched their GitHub digests. The single ELF is 2,335,760 bytes with SHA-256 `a554f48166869133e49a427cb3cf22c3e0f2b501a801f4cd068436999a005648`. The checksum file, Payload Manager metadata, embedded version and source SHA match.
