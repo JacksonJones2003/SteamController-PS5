@@ -5,6 +5,7 @@
  * Rumble has to be refreshed (hid-steam resends every 50 ms). */
 
 #include "sc2_haptics.h"
+#include "sc2_control.h"
 #include "sc2_status.h"
 #include "usb_helpers.h"
 #include "steam_feedback.h"
@@ -131,6 +132,12 @@ int sc2_haptic_tick(void) { return sc2_haptic_pulse(SC2_PAD_BOTH, 0x190, 0, 1); 
 
 static void set_rumble(uint16_t left, uint16_t right, int game) {
     pthread_mutex_lock(&q_lock);
+    /* A game sample can finish after pause has queued its notification.
+     * Recheck at the point where it would replace the motor levels. */
+    if (game && (left || right) && sc2_pause_is_active()) {
+        pthread_mutex_unlock(&q_lock);
+        return;
+    }
     /* Game cleanup only owns sustained levels. A pause/test notification
      * can have taken over between the last sample and this cleanup. */
     if (game && !left && !right && r_until != INT64_MAX) {

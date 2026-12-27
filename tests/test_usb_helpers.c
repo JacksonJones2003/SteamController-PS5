@@ -1,5 +1,6 @@
 #include "usb_helpers.h"
 #include "sc2_haptics.h"
+#include "sc2_control.h"
 #include "sc2_status.h"
 
 #include <time.h>
@@ -440,8 +441,11 @@ static void feedback_boundaries(void) {
             CHECK(!ctrl_level);
             sc2_haptic_game_rumble(123,0);
             sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+            CHECK(sc2_pause_exchange(1)==0);
             sc2_haptic_rumble_set(0,0);
             CHECK(!sc2_haptic_rumble_for(0x8000,0x8000,450));
+            /* Game read started before pause and completed after the cue. */
+            sc2_haptic_game_rumble(0x2000,0);
             sc2_haptic_game_rumble(0,0);
             if (scenario==EXPLICIT) sc2_haptic_rumble_set(0,0);
             sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
@@ -453,6 +457,7 @@ static void feedback_boundaries(void) {
             test_ms+=400;
             sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
             CHECK(!ctrl_level);
+            CHECK(sc2_pause_exchange(0)==1);
         } else {
             fail_ctrl=1;
             sc2_haptic_rumble_set(0,0);

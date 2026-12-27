@@ -174,7 +174,7 @@ $(BUILD)/test_usb_resources: test_usb_resources.c ../payload/usb_resources.c | $
 $(BUILD)/test_usb_session: test_usb_session.c ../payload/usb_session.c ../payload/usb_resources.c | $(BUILD)
 	$(CC) $(CFLAGS) -Ihost_stubs -I../payload $(filter %.c,$^) -o $@
 
-$(BUILD)/test_usb_helpers: test_usb_helpers.c ../payload/sc2_haptics.c ../payload/steam_feedback.c ../payload/sc2_status.c ../payload/usb_helpers.c ../payload/usb_session.c ../payload/usb_resources.c | $(BUILD)
+$(BUILD)/test_usb_helpers: test_usb_helpers.c ../payload/sc2_control.c ../payload/sc2_control.h ../payload/sc2_haptics.c ../payload/steam_feedback.c ../payload/sc2_status.c ../payload/usb_helpers.c ../payload/usb_session.c ../payload/usb_resources.c | $(BUILD)
 	$(CC) $(CFLAGS) -Dclock_gettime=sc2_test_clock -Dioctl=sc2_test_ioctl -pthread -D_DEFAULT_SOURCE -Ihost_stubs -I../payload $(filter %.c,$^) -o $@
 
 $(BUILD)/test_game_hook_safety: test_game_hook_safety.c ../payload/game_hook_safety.h | $(BUILD)
@@ -198,7 +198,7 @@ $(BUILD)/test_sc2_flick: test_sc2_flick.c ../payload/sc2_flick.c | $(BUILD)
 $(BUILD)/test_sc2_trigfx_state: test_sc2_trigfx_state.c ../payload/sc2_trigfx.c | $(BUILD)
 	$(CC) $(CFLAGS) -Ihost_stubs -I../payload $(filter %.c,$^) -pthread -o $@
 
-$(BUILD)/test_sc2_haptics_queue: test_sc2_haptics_queue.c ../payload/sc2_haptics.c ../payload/steam_feedback.c ../payload/usb_resources.c ../payload/usb_session.c ../payload/usb_helpers.c | $(BUILD)
+$(BUILD)/test_sc2_haptics_queue: test_sc2_haptics_queue.c ../payload/sc2_control.c ../payload/sc2_control.h ../payload/sc2_haptics.c ../payload/steam_feedback.c ../payload/usb_resources.c ../payload/usb_session.c ../payload/usb_helpers.c | $(BUILD)
 	$(CC) $(CFLAGS) -D_DEFAULT_SOURCE -DSC2_HAPTICS_TEST -Ihost_stubs -I../payload $(filter %.c,$^) -pthread -o $@
 
 $(BUILD)/test_runtime_control: test_runtime_control.c ../payload/runtime_control.c | $(BUILD)
