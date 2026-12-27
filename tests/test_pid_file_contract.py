@@ -68,7 +68,8 @@ class PidFileContract(unittest.TestCase):
         self.assertIn('dlopen("libScePad.sprx"', MAIN)
         self.assertIn("runtime_remote_setting_resolve(remote_setting_lookup", MAIN)
         self.assertIn("runtime_remote_setting_poll(", MAIN)
-        self.assertIn("vibration forwarding disabled; controller remains active", MAIN)
+        self.assertIn("classic rumble unavailable; controller remains active", MAIN)
+        self.assertIn("Classic rumble depends on the virtual controller", MAIN)
 
     def test_remote_rumble_is_stopped_when_controller_link_becomes_inactive(self):
         loop_start = MAIN.index("main_loop: ;")
