@@ -660,6 +660,7 @@ static int g_watch_thread_started;
 static char g_title_name[GC_GAME_NAME_MAX] = "";
 static char g_active_name[48] = "Default";
 static char g_title[SC2_ID_MAX + 1]    = "";
+static char g_applied_title[SC2_ID_MAX + 1];
 static char g_selected[SC2_ID_MAX + 1] = "";
 static char g_override[SC2_ID_MAX + 1] = "";
 /* Invalidates profile loads that started before a newer selection request. */
@@ -771,7 +772,9 @@ static void apply_selection(int force) {
      * reload must not generate a binding boundary or clear a held toggle. */
     pthread_mutex_lock(&g_act_lock);
     size_t start = offsetof(sc2_profile_t, map);
-    if (changed || !g_active_init ||
+    /* A concurrent reload can win the watcher race. Bind the boundary to
+     * the committed title rather than to the caller's reload reason. */
+    if (changed || strcmp(g_applied_title, title) || !g_active_init ||
         memcmp((const char *)&g_active + start, (const char *)&p + start,
                sizeof(p) - start) != 0) {
         if (++g_active_generation == 0) ++g_active_generation;
@@ -779,6 +782,7 @@ static void apply_selection(int force) {
     g_active = p;
     g_active_init = 1;
     pthread_mutex_unlock(&g_act_lock);
+    strcpy(g_applied_title, title);
     strcpy(g_selected, want);
     snprintf(g_active_name, sizeof(g_active_name), "%s", p.name);
     pthread_mutex_unlock(&g_sel_lock);
@@ -856,28 +860,36 @@ void sc2_select_status(char *title, char *active, char *ovr) {
     pthread_mutex_unlock(&g_sel_lock);
 }
 
+static void poll_title(void) {
+    char t[SC2_ID_MAX + 1];
+    current_title(t);
+    pthread_mutex_lock(&g_sel_lock);
+    int changed = strcmp(t, g_title) != 0;
+    if (changed) {
+        strcpy(g_title, t);
+        selection_changed_locked();
+    }
+    pthread_mutex_unlock(&g_sel_lock);
+    if (changed) {
+        char nm[GC_GAME_NAME_MAX] = "";
+        if (t[0]) gc_game_name(t, nm, sizeof(nm));
+        pthread_mutex_lock(&g_sel_lock);
+        snprintf(g_title_name, sizeof(g_title_name), "%s", nm);
+        selection_changed_locked();
+        pthread_mutex_unlock(&g_sel_lock);
+        LOG("sc2: running title '%s' (%s)\n", t[0] ? t : "(none)", nm);
+    }
+    apply_selection(changed ? (t[0] ? 2 : 1) : 0);
+}
+
+#ifdef SC2_PROFILE_TEST
+void sc2_profile_test_poll(void) { poll_title(); }
+#endif
+
 static void *watch_thread(void *arg) {
     (void)arg;
     while (!runtime_is_stopping()) {
-        char t[SC2_ID_MAX + 1];
-        current_title(t);
-        pthread_mutex_lock(&g_sel_lock);
-        int changed = strcmp(t, g_title) != 0;
-        if (changed) {
-            strcpy(g_title, t);
-            selection_changed_locked();
-        }
-        pthread_mutex_unlock(&g_sel_lock);
-        if (changed) {
-            char nm[GC_GAME_NAME_MAX] = "";
-            if (t[0]) gc_game_name(t, nm, sizeof(nm));
-            pthread_mutex_lock(&g_sel_lock);
-            snprintf(g_title_name, sizeof(g_title_name), "%s", nm);
-            selection_changed_locked();
-            pthread_mutex_unlock(&g_sel_lock);
-            LOG("sc2: running title '%s' (%s)\n", t[0] ? t : "(none)", nm);
-        }
-        apply_selection(changed && t[0] ? 2 : 0);
+        poll_title();
         runtime_sleep_ms(2000);
     }
     return NULL;

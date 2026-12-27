@@ -31,11 +31,12 @@ int gc_game_name(const char *id, char *out, size_t outsz) {
     return 0;
 }
 
-int sceLncUtilGetAppIdOfRunningBigApp(void) { return 0; }
+void sc2_profile_test_poll(void);
+static int running_app;
+int sceLncUtilGetAppIdOfRunningBigApp(void) { return running_app; }
 int sceLncUtilGetAppTitleId(uint32_t app_id, char *title_id) {
-    (void)app_id;
-    (void)title_id;
-    return -1;
+    snprintf(title_id, 32, "PPSA%05u", app_id);
+    return 0;
 }
 
 void sc2_profile_test_before_commit(const char *id, uint32_t generation) {
@@ -131,6 +132,12 @@ int main(void) {
     int neutral=bs.neutral_report;
     unsigned next=sc2_bind_eval(&bs,&active,after,0,0,0,40);
     CHECK(first==after && boundary==latched && !neutral && next==latched);
+    /* Switching titles must release a toggle even if the override is locked. */
+    running_app=1;
+    sc2_profile_test_poll();
+    sc2_active_get_versioned(&active, &after);
+    CHECK(sc2_bind_eval(&bs,&active,after,1u<<IN_A,0,0,50)==0 && bs.neutral_report);
+    CHECK(sc2_bind_eval(&bs,&active,after,0,0,0,60)==0);
     CHECK(sc2_store_save("default",&old_profile)==0);
     CHECK(sc2_store_delete("new")==0);
     sc2_select_reload();
@@ -141,6 +148,20 @@ int main(void) {
     sc2_select_reload();
     sc2_active_get(&active);
     CHECK(active.deadzone == old_profile.deadzone);
+    CHECK(sc2_store_save("default",&new_profile)==0);
+    sc2_select_reload();
+    sc2_active_get_versioned(&active,&first);
+    sc2_bind_eval(&bs,&active,first,0,0,0,70);
+    sc2_bind_eval(&bs,&active,first,1u<<IN_A,0,0,80);
+    CHECK(sc2_bind_eval(&bs,&active,first,0,0,0,90)==SCE_PAD_BUTTON_CIRCLE);
+    running_app=0;
+    sc2_profile_test_poll();
+    running_app=2;
+    sc2_profile_test_poll();
+    sc2_active_get_versioned(&active,&after);
+    CHECK(first!=after);
+    CHECK(sc2_bind_eval(&bs,&active,after,0,0,0,100)==0 && bs.neutral_report);
+    CHECK(sc2_bind_eval(&bs,&active,after,0,0,0,110)==0);
     printf("Steam profile selection concurrency: %d checks passed\n", checks);
     return 0;
 }
