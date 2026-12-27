@@ -552,22 +552,23 @@ static void poll_remote_rumble(slot_registry_token_t token,
         session->remote_active = 0;
         return;
     }
-    if (game_hooks_worker_active()) {
-        runtime_remote_setting_stop(&session->remote_active,
-                                    sc2_haptic_rumble_set);
+    if (game_hooks_feedback().source == FEEDBACK_GAME) {
+        session->remote_active = 0; /* transition already stopped classic rumble */
         return;
     }
     slot_registry_entry_t entry;
     if (slot_registry_snapshot(&g_slots, token, &entry) != SLOT_REGISTRY_OK ||
         !entry.virtual_ready || entry.virtual_handle <= 0) {
+        game_hooks_classic_available(0);
         runtime_remote_setting_stop(&session->remote_active,
-                                    sc2_haptic_rumble_set);
+                                    game_hooks_classic_rumble);
         return;
     }
     uint64_t now = 0;
     if (monotonic_ms(&now) != 0) {
+        game_hooks_classic_available(0);
         runtime_remote_setting_stop(&session->remote_active,
-                                    sc2_haptic_rumble_set);
+                                    game_hooks_classic_rumble);
         return;
     }
     if (session->remote_next_ms && now < session->remote_next_ms) return;
@@ -575,8 +576,9 @@ static void poll_remote_rumble(slot_registry_token_t token,
     int resolve_result = pthread_once(&g_remote_setting_once,
                                       remote_setting_resolve_once);
     if (resolve_result != 0) {
+        game_hooks_classic_available(0);
         runtime_remote_setting_stop(&session->remote_active,
-                                    sc2_haptic_rumble_set);
+                                    game_hooks_classic_rumble);
         if (gc_diag_once_claim(&g_remote_setting_diag))
             gp_log("optional API stage=remote-setting/resolve failed error=%d (%s); controller remains active\n",
                    resolve_result, strerror(resolve_result));
@@ -585,7 +587,8 @@ static void poll_remote_rumble(slot_registry_token_t token,
     int32_t api_result = 0;
     runtime_remote_result_t result = runtime_remote_setting_poll(
         g_remote_setting_fn, entry.virtual_handle, &session->remote_active,
-        sc2_haptic_remote_values, sc2_haptic_rumble_set, &api_result);
+        sc2_haptic_remote_values, game_hooks_classic_rumble, &api_result);
+    game_hooks_classic_available(result == RUNTIME_REMOTE_OK || result == RUNTIME_REMOTE_IDLE);
     if (result != RUNTIME_REMOTE_OK && result != RUNTIME_REMOTE_IDLE &&
         gc_diag_once_claim(&g_remote_setting_diag)) {
         if (result == RUNTIME_REMOTE_OPTIONAL_UNAVAILABLE)
@@ -1653,7 +1656,7 @@ main_loop: ;
         pending_vda_poll(sc2_link && !sc2_parked && !game_hooks_input_active());
         int remote_poll_allowed = sc2_link && !sc2_parked && !sc2_pause_is_active();
         runtime_remote_setting_stop_if_inactive(remote_poll_allowed,
-            &session.remote_active, sc2_haptic_rumble_set);
+            &session.remote_active, game_hooks_classic_rumble);
         if (remote_poll_allowed)
             poll_remote_rumble(slot_token, &session, slot);
         if (clock_gettime(CLOCK_MONOTONIC, &input_now) != 0) goto reinit;
@@ -1888,8 +1891,10 @@ main_loop: ;
             inject_pad(slot_token, slot, &session, &pad, report_valid && sc2_link);
         }
         if (pid == PID_SC2_PUCK || pid == PID_SC2_WIRED) {
-            runtime_remote_setting_stop_if_inactive(sc2_link && !sc2_parked && !sc2_pause_is_active(),
-                &session.remote_active, sc2_haptic_rumble_set);
+            int allow_classic = sc2_link && !sc2_parked && !sc2_pause_is_active();
+            if (!allow_classic && owns_session) game_hooks_classic_available(0);
+            runtime_remote_setting_stop_if_inactive(allow_classic,
+                &session.remote_active, game_hooks_classic_rumble);
             sc2_haptic_service(&feedback_io, slot_token, &usb_resources,
                 &g_usb_session_ops, eps, out_opened, sc2_iface, sc2_n_out);
             if (feedback_io.restart) goto reinit;
@@ -1912,9 +1917,10 @@ exit_slot:
      * An idle scanner must never neutralize another active controller. */
     if (owns_session && sc2_haptic_session_is_owner(slot_token))
         runtime_remote_setting_stop(&session.remote_active,
-                                    sc2_haptic_rumble_set);
+                                    game_hooks_classic_rumble);
     else session.remote_active = 0;
     if (owns_session && sc2_haptic_session_is_owner(slot_token)) {
+        game_hooks_classic_available(0);
         game_hooks_feed(NULL, 0);
         sc2_status_set_input(0, 0); sc2_status_set_haptics(0, -1);
         sc2_menu_request_close(); sc2_gyro_reset(); sc2_battery_reset();

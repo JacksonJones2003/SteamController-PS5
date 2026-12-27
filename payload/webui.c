@@ -458,6 +458,11 @@ static void dispatch(int fd, const webui_http_request_t *request_ptr, char *body
     }
     if (route.id == WEBUI_ROUTE_DIAGNOSTICS) {
         diagnostics_steam_t snapshot={0};
+        snapshot.saved_status = runtime_policy_load_file(RUNTIME_POLICY_PATH, &snapshot.saved_policy);
+        game_feedback_t feedback = game_hooks_feedback();
+        snapshot.hooks_worker = feedback.worker;
+        snapshot.hooks_attached = feedback.attached;
+        snapshot.feedback_source = feedback.source;
         sc2_status_snapshot(&snapshot.steam);snapshot.paused=sc2_pause_is_active();
         sc2_profile_t profile;sc2_active_get(&profile);
         sc2_select_active_name(snapshot.profile,sizeof(snapshot.profile));
@@ -528,9 +533,9 @@ static void dispatch(int fd, const webui_http_request_t *request_ptr, char *body
                   (unsigned)runtime.live_inputs, runtime.live_connected, sc2_menu_is_open(), runtime.haptic_available, sc2_pause_is_active());
         sb_printf(&sb, ",\"battery\":%d,\"charging\":%d",
                   runtime.battery_level, runtime.battery_state == SC2_BATT_CHARGING ? 1 : runtime.battery_state == SC2_BATT_FULL ? 2 : 0);
-        sb_printf(&sb, ",\"hap\":{\"q\":%u,\"sent\":%u,\"fail\":%u,\"drop\":%u,\"err\":%d,\"via\":%d,\"out\":%d}",
+        sb_printf(&sb, ",\"hap\":{\"q\":%u,\"sent\":%u,\"fail\":%u,\"drop\":%u,\"err\":%d,\"via\":%d,\"method\":%d,\"out\":%d}",
                   runtime.haptic_queued, runtime.haptic_sent, runtime.haptic_failed, runtime.haptic_dropped,
-                  runtime.haptic_last_err, runtime.haptic_last_via, runtime.haptic_out_ep);
+                  runtime.haptic_last_err, runtime.haptic_last_via, runtime.haptic_method, runtime.haptic_out_ep);
         sc2_gyro_status_t gs; sc2_gyro_status(&gs);
         sb_printf(&sb, ",\"gyro\":{\"wanted\":%d,\"imu\":%d,\"active\":%d,\"cal\":%d,\"grips\":%d,\"button\":%d,"
                   "\"yaw\":%.1f,\"pitch\":%.1f,\"roll\":%.1f}}",
@@ -711,7 +716,7 @@ static void dispatch(int fd, const webui_http_request_t *request_ptr, char *body
                 REPLY_TXT(fd, 500, "settings persistence failed"); return;
             }
         }
-        char out[512]; int n = game_hooks_json(out, sizeof(out));
+        char out[768]; int n = game_hooks_json(out, sizeof(out));
         if (n < 0 || (size_t)n >= sizeof(out)) REPLY_TXT(fd, 500, "game hook response overflow");
         else reply(fd, 200, "application/json", out, (size_t)n);
         return;

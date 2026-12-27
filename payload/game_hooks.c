@@ -54,6 +54,45 @@ static GameHookSettings g_settings = { 0, 0, 2, 1 }; /* hooks are opt-in; mode: 
 static int g_owner = 0;
 static ScePadData g_pad; static int g_pad_conn = 0; static uint32_t g_pad_seq = 0;
 static int g_active = 0;
+static int g_attached, g_feedback;
+
+/* Only the current source can change sustained rumble, including a late
+ * stop from a classic poll that overlapped a change of ownership. */
+static void feedback_update(int attached, int usable) {
+    pthread_mutex_lock(&g_lock);
+    g_attached = attached;
+    if ((g_feedback == FEEDBACK_GAME) != !!usable) {
+        sc2_haptic_rumble_set(0, 0);
+        g_feedback = usable ? FEEDBACK_GAME : FEEDBACK_NONE;
+    }
+    pthread_mutex_unlock(&g_lock);
+}
+
+void game_hooks_classic_available(int available) {
+    pthread_mutex_lock(&g_lock);
+    if (g_feedback != FEEDBACK_GAME)
+        g_feedback = available ? FEEDBACK_CLASSIC : FEEDBACK_NONE;
+    pthread_mutex_unlock(&g_lock);
+}
+
+void game_hooks_classic_rumble(uint16_t left, uint16_t right) {
+    pthread_mutex_lock(&g_lock);
+    if (g_feedback != FEEDBACK_GAME) sc2_haptic_rumble_set(left, right);
+    pthread_mutex_unlock(&g_lock);
+}
+
+static void game_rumble(uint16_t left, uint16_t right) {
+    pthread_mutex_lock(&g_lock);
+    if (g_feedback == FEEDBACK_GAME) sc2_haptic_rumble_set(left, right);
+    pthread_mutex_unlock(&g_lock);
+}
+
+game_feedback_t game_hooks_feedback(void) {
+    pthread_mutex_lock(&g_lock);
+    game_feedback_t state = {game_hooks_worker_active(), g_attached, g_feedback};
+    pthread_mutex_unlock(&g_lock);
+    return state;
+}
 static struct {
     char title[SC2_ID_MAX + 1];
     int  state;              /* 0 off, 1 waiting, 2 hooked, 3 failed */
@@ -216,7 +255,8 @@ static void *hooks_thread(void *arg) {
         int want_in = settings.input_on, want_vib = settings.vibe_on;
 
         if (strcmp(t, cur) || want_in != last_in || want_vib != last_vib) {   /* game or settings changed */
-            if (rumbling) { sc2_haptic_rumble_set(0, 0); rumbling = 0; }
+            feedback_update(0, 0);
+            rumbling = 0; last_hap_ms = 0;
             if (g.state == 2 && unhook(!strcmp(t, cur) ? "settings changed" : "game changed") != 0)
                 rollback_pending = 1;
             else { active_set(0); g.pid = -1; g.args = 0; }
@@ -276,8 +316,13 @@ static void *hooks_thread(void *arg) {
         }
 
         if (kill(g.pid, 0) != 0) {                  /* game process gone */
-            if (errno != ESRCH) { hook_sleep_us(100000); continue; }
-            if (rumbling) { sc2_haptic_rumble_set(0, 0); rumbling = 0; }
+            if (errno != ESRCH) {
+                feedback_update(1, 0);
+                rumbling = 0; last_hap_ms = 0;
+                hook_sleep_us(100000); continue;
+            }
+            feedback_update(0, 0);
+            rumbling = 0; last_hap_ms = 0;
             active_set(0); g.pid = -1; g.args = 0; title_since = now; tries = 0;
             last_tseq = 0; sc2_trigfx_clear(); sc2_trigfx_enable(0);
             set_state(1, "game restarted, hooking again");
@@ -313,6 +358,10 @@ static void *hooks_thread(void *arg) {
         if (have_st) last_native_act = st.native_act;
         int sc2_active = conn && (want_in ? (owner == 1) : 1);
 
+        int feedback_ready = have_st && sc2_active && (want_vib || settings.audio_on);
+        feedback_update(1, feedback_ready);
+        if (!feedback_ready) { rumbling = 0; last_hap_ms = 0; }
+
         /* Silence the DualSense's haptics/speaker only while the Steam
          * Controller is the active pad. Written every loop (even with input
          * merge off), so it is authoritative on its own. */
@@ -320,7 +369,7 @@ static void *hooks_thread(void *arg) {
 
         if (owner != prev_owner) {
             LOG("game hooks: %s now controls the player\n", owner ? "Steam Controller" : "DualSense");
-            if (!sc2_active && rumbling) { sc2_haptic_rumble_set(0, 0); rumbling = 0; }
+            if (!sc2_active && rumbling) { game_rumble(0, 0); rumbling = 0; }
         }
 
         /* input merge path (only when enabled): publish the SC2 frame */
@@ -337,11 +386,11 @@ static void *hooks_thread(void *arg) {
             if (sc2_status_haptics_available()) {
                 uint32_t l = st.hap_l * 3u, r = st.hap_r * 3u;   /* voice-coil levels are small */
                 if (l > 255) l = 255; if (r > 255) r = 255;
-                sc2_haptic_rumble_set((uint16_t)(l << 8), (uint16_t)(r << 8));
+                game_rumble((uint16_t)(l << 8), (uint16_t)(r << 8));
                 rumbling = (l || r);
             }
         } else if (rumbling && last_hap_ms && (!sc2_active || (settings.audio_on && now - last_hap_ms > 120))) {
-            sc2_haptic_rumble_set(0, 0); rumbling = 0; last_hap_ms = 0;
+            game_rumble(0, 0); rumbling = 0; last_hap_ms = 0;
         }
 
         /* adaptive trigger effects: kept per trigger, felt while the Steam
@@ -360,7 +409,7 @@ static void *hooks_thread(void *arg) {
                 if (!last_vseq) LOG("game hooks: first vibration from %s (handle 0x%08x)\n", cur, (uint32_t)st.vhandle);
                 last_vseq = st.vseq;
                 if (sc2_status_haptics_available()) {
-                    sc2_haptic_rumble_set((uint16_t)(st.vlarge << 8), (uint16_t)(st.vsmall << 8));
+                    game_rumble((uint16_t)(st.vlarge << 8), (uint16_t)(st.vsmall << 8));
                     rumbling = st.vlarge || st.vsmall;
                 }
             }
@@ -369,7 +418,7 @@ static void *hooks_thread(void *arg) {
         if (now >= next_stat) next_stat = now + 500;
         hook_sleep_us(8000);
     }
-    if (rumbling) sc2_haptic_rumble_set(0, 0);
+    feedback_update(0, 0);
     sc2_trigfx_clear();
     sc2_trigfx_enable(0);
     g_shutdown_rollback_pending = 0;
@@ -546,13 +595,16 @@ int game_hooks_worker_active(void) {
 
 int game_hooks_json(char *out, size_t n) {
     if (!out || n < 4) return -1;
+    runtime_policy_t persisted;
+    int saved = runtime_policy_load_file(RUNTIME_POLICY_PATH, &persisted) < 0
+        ? -1 : persisted.enable_game_hooks;
     pthread_mutex_lock(&g_lock);
     GameHookSettings settings = g_settings;
     int w = snprintf(out, n,
-        "{\"policy\":%d,\"audio\":%d,\"hap_ports\":%u,\"spk_ports\":%u,\"a_calls\":%llu,\"a_muted\":%llu,\"hap_l\":%u,\"hap_r\":%u,"
+        "{\"saved\":%d,\"attached\":%d,\"feedback\":%d,\"policy\":%d,\"audio\":%d,\"hap_ports\":%u,\"spk_ports\":%u,\"a_calls\":%llu,\"a_muted\":%llu,\"hap_l\":%u,\"hap_r\":%u,"
         "\"mode\":%d,\"owner\":%d,\"input\":%d,\"vibration\":%d,\"title\":\"%s\",\"state\":%d,\"reads\":%llu,\"merged\":%llu,"
         "\"vcalls\":%llu,\"large\":%u,\"small\":%u,\"why\":\"",
-        game_hooks_worker_active(), settings.audio_on, g.st.n_hap, g.st.n_spk, (unsigned long long)g.st.a_calls, (unsigned long long)g.st.a_muted,
+        saved, g_attached, g_feedback, game_hooks_worker_active(), settings.audio_on, g.st.n_hap, g.st.n_spk, (unsigned long long)g.st.a_calls, (unsigned long long)g.st.a_muted,
         g.st.hap_l, g.st.hap_r,
         settings.mode, g_owner, settings.input_on, settings.vibe_on, g.title, g.state, (unsigned long long)g.st.in_calls,
         (unsigned long long)g.st.in_merged, (unsigned long long)g.st.vcalls, g.st.vlarge, g.st.vsmall);

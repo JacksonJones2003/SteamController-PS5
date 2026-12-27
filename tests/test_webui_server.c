@@ -95,6 +95,7 @@ void sc2_select_override(const char *id) { (void)id; }
 int game_hooks_set(int a,int b,int c) { (void)a;(void)b;(void)c; return 0; }
 int game_hooks_set_audio(int a) { (void)a; return 0; }
 int game_hooks_configure(int a,int b,int c,int d) { (void)a;(void)b;(void)c;(void)d; return 0; }
+game_feedback_t game_hooks_feedback(void) { return (game_feedback_t){1,0,FEEDBACK_CLASSIC}; }
 int game_hooks_json(char *o,size_t n) { return snprintf(o,n,"{}"); }
 static int hooks_toggle_calls, hooks_toggle_value, hooks_toggle_result;
 int game_hooks_set_runtime_enabled(int enable, char *message, size_t capacity) {
@@ -334,6 +335,10 @@ int main(void) {
     assert(strstr(out,"Allow: GET, HEAD, OPTIONS"));
 
     sc2_status_set_haptics(1, -1);
+    sc2_status_set_haptic_method(0);
+    sc2_status_haptic_result(1,0);
+    assert(request("GET /api/status HTTP/1.1\r\nHost: localhost\r\n\r\n",out,sizeof(out))==200);
+    assert(strstr(out,"\"method\":0") && strstr(out,"\"via\":1"));
     haptic_enqueue_result = -1;
     assert(request("POST /api/haptic?kind=left HTTP/1.1\r\nHost: localhost\r\nOrigin: http://localhost\r\nContent-Length: 0\r\n\r\n",out,sizeof(out))==503);
     haptic_enqueue_result = 0;
@@ -392,6 +397,8 @@ int main(void) {
     assert(request("GET /does-not-exist HTTP/1.1\r\nHost: localhost\r\n\r\n",out,sizeof(out))==404);
     assert(request("GET /api/diagnostics?path=secrets HTTP/1.1\r\nHost: localhost\r\n\r\n",out,sizeof(out))==400);
     assert(request("GET /api/diagnostics HTTP/1.1\r\nHost: localhost\r\n\r\n",out,sizeof(out))==200);
+    assert(strstr(out,"Startup policy:") && strstr(out,"Saved policy") &&
+           strstr(out,"worker=1 attached=0 feedback=classic"));
     test_phone_access();
     int slow=connect_client();assert(send(slow,"G",1,0)==1);
     assert(request("GET /api/status HTTP/1.1\r\nHost: localhost\r\n\r\n",out,sizeof(out))==200);

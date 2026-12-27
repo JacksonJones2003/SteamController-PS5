@@ -41,6 +41,8 @@ void diagnostics_virtual(slot_registry_token_t token, const slot_registry_entry_
 /* Additional value-copy fields from existing Steam services, not driver mutation. */
 typedef struct {
     sc2_status_snapshot_t steam;
+    runtime_policy_t saved_policy;
+    int saved_status, hooks_worker, hooks_attached, feedback_source;
     char profile[48];
     int paused, gyro_wanted, gyro_imu, gyro_active, gyro_calibrated;
     int left_trackpad_mode, right_trackpad_mode, mappings, shift;

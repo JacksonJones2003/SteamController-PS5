@@ -31,7 +31,8 @@ void sc2_select_status(char *title, char *active, char *override_id) {
     override_id[0] = '\0';
 }
 
-void sc2_haptic_rumble_set(uint16_t left, uint16_t right) { (void)left; (void)right; }
+static _Atomic int mock_left, mock_read_failure;
+void sc2_haptic_rumble_set(uint16_t left, uint16_t right) { atomic_store(&mock_left,left); (void)right; }
 void sc2_trigfx_clear(void) {}
 void sc2_trigfx_enable(int on) { (void)on; }
 void sc2_trigfx_set(int trigger, const uint8_t cmd[56]) { (void)trigger; (void)cmd; }
@@ -55,6 +56,7 @@ int pb_hooks_publish(pid_t pid, intptr_t args, const PbPublishFrame *frame,
 
 int pb_hooks_read(pid_t pid, intptr_t args, PbStatus *status) {
     (void)pid; (void)args;
+    if (atomic_load(&mock_read_failure)) return -1;
     memset(status, 0, sizeof(*status));
     return 0;
 }
@@ -189,6 +191,8 @@ int main(void) {
     atomic_store(&mock_install_result,PB_HOOKS_INSTALL_PENDING);
     atomic_store(&mock_remove_result,PB_HOOKS_REMOVE_RETRY);
     game_hooks_start();
+    char routing[768];
+    assert(game_hooks_json(routing,sizeof(routing))>0 && strstr(routing,"\"feedback\":0"));
     char initial_json[512];
     if (game_hooks_json(initial_json, sizeof(initial_json)) <= 0 ||
         !strstr(initial_json, "\"audio\":0") ||
@@ -252,11 +256,28 @@ int main(void) {
         return 1;
     }
 
+    assert(game_hooks_configure(0,1,2,0)==0);
+    ScePadData connected={0};
+    game_hooks_feed(&connected,1);
+    for(int i=0;i<200 && game_hooks_feedback().source!=FEEDBACK_GAME;i++)pause_ms(20);
+    assert(game_hooks_feedback().source==FEEDBACK_GAME && game_hooks_feedback().attached);
+    game_hooks_classic_rumble(999,0);
+    assert(atomic_load(&mock_left)!=999);
+    atomic_store(&mock_read_failure,1);
+    for(int i=0;i<100 && game_hooks_feedback().source==FEEDBACK_GAME;i++)pause_ms(10);
+    game_hooks_classic_available(1);
+    game_hooks_classic_rumble(123,0);
+    assert(game_hooks_feedback().source==FEEDBACK_CLASSIC && atomic_load(&mock_left)==123);
+    atomic_store(&mock_read_failure,0);
+    for(int i=0;i<100 && game_hooks_feedback().source!=FEEDBACK_GAME;i++)pause_ms(10);
+    assert(game_hooks_feedback().source==FEEDBACK_GAME && !atomic_load(&mock_left));
+
     /* A permanent target write failure must not make payload shutdown hang. */
     atomic_store_explicit(&mock_remove_calls, 0, memory_order_relaxed);
     atomic_store_explicit(&mock_remove_result, PB_HOOKS_REMOVE_RETRY,
                           memory_order_relaxed);
     int stop_result = game_hooks_stop();
+    assert(game_hooks_feedback().source!=FEEDBACK_GAME && !game_hooks_feedback().attached);
     int remove_calls = atomic_load_explicit(&mock_remove_calls, memory_order_relaxed);
     if (stop_result != GAME_HOOKS_STOP_ROLLBACK_PENDING ||
         remove_calls != GAME_HOOK_SHUTDOWN_ROLLBACK_ATTEMPTS) {

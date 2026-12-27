@@ -370,12 +370,22 @@ int diagnostics_report(char *out, size_t cap, const diagnostics_steam_t *steam) 
         snap.startup_error, (unsigned)snap.startup_error, snap.webui);
     add(&w,"WebUI storage stage: %s; errno=%d\n",storage_stage_name(snap.storage.stage),snap.storage.error);
     add(&w,
-        "Policy: safe=%d webui=%d hooks=%d bridge=%d handoff=%d direct-hid=%d\nUSB session starts: %u (includes "
+        "Startup policy: safe=%d webui=%d hooks=%d bridge=%d handoff=%d direct-hid=%d\nUSB session starts: %u (includes "
         "rediscovery; not a physical reconnect measurement)\n",
         !(snap.policy.enable_game_hooks || snap.policy.enable_bridge_probe ||
           snap.policy.enable_ds_handoff),
         snap.policy.enable_webui, snap.policy.enable_game_hooks, snap.policy.enable_bridge_probe,
         snap.policy.enable_ds_handoff, snap.policy.enable_direct_hid, snap.usb_sessions);
+    if (steam) {
+        if (steam->saved_status < 0) add(&w, "Saved policy: unreadable\n");
+        else add(&w, "Saved policy%s: hooks=%d bridge=%d handoff=%d\n",
+                 steam->saved_status == RUNTIME_POLICY_MISSING ? " (defaults)" : "",
+                 steam->saved_policy.enable_game_hooks, steam->saved_policy.enable_bridge_probe,
+                 steam->saved_policy.enable_ds_handoff);
+        add(&w, "Game hooks: worker=%d attached=%d feedback=%s\n",
+            steam->hooks_worker, steam->hooks_attached,
+            steam->feedback_source == 2 ? "game" : steam->feedback_source == 1 ? "classic" : "unavailable");
+    }
     add(&w,
         "User session: valid=%d signed-in=%d foreground-member=%d errors=%u confirmed-logout=%d "
         "epoch=%u\n",

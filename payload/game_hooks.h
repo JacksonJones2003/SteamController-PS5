@@ -19,6 +19,11 @@ int game_hooks_set(int input_on, int vibe_on, int mode);   /* -1 = unchanged */
 int  game_hooks_json(char *out, size_t n);
 /* 1 only when the runtime policy started the worker; settings alone are inert. */
 int  game_hooks_worker_active(void);
+enum { FEEDBACK_NONE, FEEDBACK_CLASSIC, FEEDBACK_GAME };
+typedef struct { int worker, attached, source; } game_feedback_t;
+game_feedback_t game_hooks_feedback(void);
+void game_hooks_classic_available(int available);
+void game_hooks_classic_rumble(uint16_t left, uint16_t right);
 int game_hooks_set_audio(int on);
 /* Local-UI toggle (owner-authorized experimental): persist ENABLE_GAME_HOOKS
  * in the protected runtime policy and start or stop the worker immediately.
