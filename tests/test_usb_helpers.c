@@ -2,6 +2,7 @@
 #include "sc2_haptics.h"
 #include "sc2_status.h"
 
+#include <stdarg.h>
 #include <errno.h>
 #include <limits.h>
 #include <stdio.h>
@@ -136,8 +137,16 @@ static void init_session(usb_resources_t *resources, int endpoints) {
 }
 
 static unsigned ctrl_count;
+static int ctrl_type, ctrl_level;
 int sc2_test_ioctl(int fd, unsigned long request, ...) {
     CHECK(fd==42 && request==USB_DO_REQUEST);
+    va_list args;
+    va_start(args,request);
+    struct usb_ctl_request *control=va_arg(args,struct usb_ctl_request *);
+    va_end(args);
+    const uint8_t *bytes=control->ucr_data;
+    ctrl_type=control->ucr_request.wValue>>8;
+    ctrl_level=bytes[4] | (bytes[5]<<8);
     ctrl_count++;
     return 0;
 }
@@ -195,9 +204,15 @@ static void feedback_cases(void) {
             }
         }
         CHECK(sc2_haptic_session_release(&io,owner,&u,&ops,eps,1,0,0));
-        CHECK(async_fake.start_calls==2 && !u.active_transfers && !u.completed_transfers);
-        const uint8_t *last=eps[1].ppBuffer[0];
-        CHECK(last[0]==0x80 && !last[4] && !last[5] && !last[7] && !last[8]);
+        CHECK(!u.active_transfers && !u.completed_transfers);
+        if (mode==4) {
+            /* Only control accepted the rumble. Stop on that route. */
+            CHECK(async_fake.start_calls==1 && ctrl_count==2 && ctrl_type==2 && ctrl_level==0);
+        } else {
+            CHECK(async_fake.start_calls==2);
+            const uint8_t *last=eps[1].ppBuffer[0];
+            CHECK(last[0]==0x80 && !last[4] && !last[5] && !last[7] && !last[8]);
+        }
         CHECK(!sc2_haptic_session_is_owner(owner));
     }
     /* A pending zero is not success until its completion is consumed.
@@ -230,6 +245,103 @@ static void feedback_cases(void) {
     sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
     CHECK(sc2_haptic_session_release(&io,owner,&u,&ops,eps,1,0,0));
     CHECK(!ctrl_count && !u.active_transfers);
+}
+
+static void feedback_recovery(void) {
+    usb_session_ops_t ops=make_ops();
+    slot_registry_token_t owner={.generation=9};
+    usb_resources_t u;
+    struct usb_fs_endpoint eps[2]={0};
+    enum { STREAM, CANCEL, RETRY, SUPERSEDE, SWITCH, BOTH, LIMIT, AUTO_STOP, START_CANCEL };
+    for (int scenario=STREAM;scenario<=START_CANCEL;scenario++) {
+        init_session(&u,1);
+        CHECK(sc2_haptic_session_claim(owner));
+        int automatic=scenario==STREAM || scenario==CANCEL || scenario==AUTO_STOP || scenario==START_CANCEL;
+        sc2_status_set_haptic_method(automatic ? 0 : 1);
+        sc2_haptic_io_t io={0};
+        async_fake=(fake_usb_t){.endpoint=&eps[1],.completed={1,1,1,1}};
+        ctrl_count=0;
+        if (scenario==START_CANCEL)
+            async_fake.fail_start_once=async_fake.fail_stop_once=1;
+        sc2_haptic_rumble_set(123,0);
+        sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+        if (scenario==START_CANCEL) {
+            CHECK(u.active_transfers==2 && async_fake.stop_calls==1 && io.restart && !ctrl_count);
+            CHECK(!sc2_haptic_session_release(&io,owner,&u,&ops,eps,1,0,0));
+            continue;
+        }
+        CHECK(io.pending==2);
+        if (scenario==CANCEL) {
+            /* Failed cancellation must remain visible even after control STOP. */
+            io.deadline=0;
+            async_fake.fail_stop_once=1;
+            CHECK(!sc2_haptic_session_release(&io,owner,&u,&ops,eps,1,0,0));
+            CHECK(u.active_transfers==2 && async_fake.stop_calls==1 && ctrl_count==1 && !ctrl_level);
+            continue;
+        }
+        eps[1].aFrames=1;
+        eps[1].status=scenario==STREAM ? EPIPE : 0;
+        CHECK(usb_resources_note_transfer_complete(&u,1)==0);
+        if (scenario==STREAM) {
+            /* The held OUT failed while a newer level was waiting. */
+            for (int level=124;level<=128;level++) {
+                sc2_haptic_rumble_set(level,0);
+                sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+                CHECK(!io.pending && ctrl_level==level && ctrl_type==2);
+            }
+            CHECK(ctrl_count==5 && async_fake.start_calls==1);
+            io.probe_out_at=0; /* next fresh demand can test OUT again */
+            sc2_haptic_rumble_set(129,0);
+            sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+            CHECK(io.pending==2 && io.bytes[4]==129);
+        } else if (scenario==RETRY || scenario==SUPERSEDE || scenario==LIMIT || scenario==AUTO_STOP) {
+            sc2_haptic_rumble_set(0,0);
+            sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+            CHECK(io.pending && io.stopping);
+            eps[1].aFrames=1;
+            eps[1].status=EPIPE;
+            CHECK(usb_resources_note_transfer_complete(&u,1)==0);
+            sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+            CHECK(!io.pending && io.stop_required);
+            if (scenario==SUPERSEDE) sc2_haptic_rumble_set(222,0);
+            if (scenario==AUTO_STOP) CHECK(ctrl_count==1 && !ctrl_level);
+            CHECK(io.retry_stop_at>0);
+            io.retry_stop_at=0; /* advance the deadline without sleeping */
+            sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+            CHECK(io.pending && io.stopping==(scenario!=SUPERSEDE));
+            CHECK(io.bytes[4]==(scenario==SUPERSEDE ? 222 : 0));
+            if (scenario==LIMIT) {
+                for (int i=0;i<8;i++) {
+                    if (io.pending) {
+                        eps[1].aFrames=1;
+                        eps[1].status=EPIPE;
+                        CHECK(usb_resources_note_transfer_complete(&u,1)==0);
+                    }
+                    io.retry_stop_at=0;
+                    sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+                }
+                CHECK(io.stop_required && !io.pending && async_fake.start_calls==4);
+            }
+        } else {
+            /* Changing the setting cannot redirect a previously owed stop.
+             * If both routes actually delivered, both need acknowledgement. */
+            sc2_status_set_haptic_method(3);
+            if (scenario==BOTH) {
+                sc2_haptic_rumble_set(255,0);
+                sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+                CHECK(ctrl_count==1 && ctrl_type==3 && ctrl_level==255);
+            }
+        }
+        CHECK(usb_resources_note_endpoint_open(&u,0)==0);
+        CHECK(usb_resources_note_transfer_start(&u,0)==0);
+        CHECK(sc2_haptic_session_release(&io,owner,&u,&ops,eps,1,0,0));
+        CHECK(u.active_transfers==1);
+        if (scenario==STREAM) CHECK(ctrl_count==6 && !ctrl_level && ctrl_type==2);
+        if (scenario==SWITCH || scenario==BOTH) {
+            CHECK(async_fake.start_calls==2 && !io.bytes[4] && !io.bytes[5]);
+            CHECK(scenario==SWITCH ? ctrl_count==0 : ctrl_count==2 && !ctrl_level && ctrl_type==3);
+        }
+    }
 }
 
 int main(void) {
@@ -339,6 +451,7 @@ int main(void) {
     CHECK(resources.protocol_errors==1 && resources.active_transfers==0);
     CHECK(usb_session_cleanup(&resources,&ops,&fake)==0);
     feedback_cases();
+    feedback_recovery();
     printf("USB OUT session checks passed (%d checks)\n", checks);
     return 0;
 }

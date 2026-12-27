@@ -42,7 +42,11 @@ int sc2_haptic_remote_values(const uint8_t *setting, size_t length,
  * Private to one USB reader and initialized to zero for each session. */
 typedef struct {
     uint32_t pending;
-    int64_t deadline;
+    int64_t deadline, probe_out_at, retry_stop_at;
+    /* Successful motor destinations still owed a zero. Pulses never
+     * consume this state. Attempt each route before retrying a failure. */
+    unsigned stop_routes, attempted_routes, stop_failures;
+    uint32_t uncancelled;
     uint8_t bytes[12], length;
     int method, result, restart;
     uint64_t motor_version;

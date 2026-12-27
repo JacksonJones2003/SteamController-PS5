@@ -25,6 +25,10 @@ void ghostpad_status_log(const char *fmt, ...);
 #endif
 
 #define QN 8
+#define AUTO_REPROBE_MS 200
+#define STOP_RETRY_MS 50
+#define STOP_MAX_FAILURES 3
+#define ROUTE(via) (1u << (via))
 static pthread_mutex_t q_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t log_lock = PTHREAD_MUTEX_INITIALIZER;
 static struct { uint8_t b[12]; uint8_t n; } q[QN];
@@ -184,7 +188,14 @@ static int send_out_idx(sc2_haptic_io_t *io, usb_resources_t *resources,
         return -EINVAL;
     int result = usb_begin_out(resources, ops, &eps[idx], (uint8_t)idx,
                                data, len, "SC2 haptic", NULL);
-    if (!result) io->pending |= UINT32_C(1) << idx;
+    uint32_t bit = UINT32_C(1) << idx;
+    if (!result) io->pending |= bit;
+    else if (resources->active_transfers & bit) {
+        /* START may fail after submission and its compensating STOP can
+         * also fail. Leave the buffer owned until session cleanup. */
+        io->uncancelled |= bit;
+        io->restart = 1;
+    }
     return result;
 }
 #endif
@@ -192,6 +203,8 @@ static int send_out_idx(sc2_haptic_io_t *io, usb_resources_t *resources,
 /* A failed OUT can complete several input cycles after submission.
  * Never retry a superseded motor level or an expired timed effect. */
 static int current_report(const sc2_haptic_io_t *io) {
+    if (io->uncancelled && !io->stopping) return 0;
+    if (io->uncancelled && !io->stopping) return 0;
     pthread_mutex_lock(&q_lock);
     int current = !io->motor ? q_owner_valid : io->motor_version == r_version &&
         (io->stopping || (r_active && now_ms() < r_until));
@@ -200,16 +213,53 @@ static int current_report(const sc2_haptic_io_t *io) {
 }
 
 static void record_output(sc2_haptic_io_t *io, int via, int result) {
+    if (io->stopping) {
+        /* Auto can also send a best-effort control zero when OUT fails.
+         * It cannot acknowledge an earlier successful interrupt report. */
+        if (!result && io->stop_routes && !(io->stop_routes & ROUTE(via)))
+            result = -EIO;
+        if (!result) {
+            io->stop_routes &= ~ROUTE(via);
+            /* Broadcast also addresses the primary interrupt endpoint. */
+            if (via == 4) io->stop_routes &= ~ROUTE(1);
+            io->stop_required = io->stop_routes != 0;
+        } else {
+            ++io->stop_failures;
+            io->retry_stop_at = now_ms() + STOP_RETRY_MS;
+        }
+    } else if (io->motor && !result) {
+        io->stop_routes |= ROUTE(via);
+    }
     io->result = result;
-    if (io->stopping && !result) io->stop_required = 0;
     sc2_status_haptic_result(via, result);
+}
+
+/* A method selected in the portal applies to new effects. Zero every
+ * confirmed destination of this effect even if the preference changed.
+ * Finish synchronous reports before the shared OUT deadline. */
+static int output_method(sc2_haptic_io_t *io) {
+    int selected = sc2_status_haptic_method();
+    if (io->stopping && io->stop_routes) {
+        unsigned todo = io->stop_routes & ~io->attempted_routes;
+        if (!todo) {
+            io->attempted_routes = 0;
+            todo = io->stop_routes;
+        }
+        int via = (todo & ROUTE(2)) ? 2 : (todo & ROUTE(3)) ? 3 :
+                  (todo & ROUTE(4)) ? 4 : 1;
+        io->attempted_routes |= ROUTE(via);
+        return via == 1 && selected == 0 ? 0 : via;
+    }
+    if (!selected && io->motor && !io->stopping && now_ms() < io->probe_out_at)
+        return 2;
+    return selected;
 }
 
 static int send_report(sc2_haptic_io_t *io, usb_resources_t *resources,
                        const usb_session_ops_t *ops,
                        struct usb_fs_endpoint *eps, int out_opened, int iface,
                        int n_extra, const uint8_t *b, uint8_t n) {
-    int m = sc2_status_haptic_method(), r = -1, used = 0;
+    int m = output_method(io), r = -1, used = 0;
     if ((m == 0 || m == 1) && out_opened) { r = send_out_idx(io, resources, ops, eps, 1, b, n); used = 1; }
     if (m == 4) {
         used = 4;
@@ -233,6 +283,8 @@ static int send_report(sc2_haptic_io_t *io, usb_resources_t *resources,
         memcpy(io->bytes, b, n);
         return 0;
     }
+    if (m == 0 && out_opened && r && io->motor && !io->stopping)
+        io->probe_out_at = now_ms() + AUTO_REPROBE_MS;
     if (r != 0 && resources && resources->fd >= 0 &&
         (m == 0 || m == 2) && current_report(io)) { r = ctrl_report(resources->fd, iface, 2, b, n); used = 2; }
     if (r != 0 && resources && resources->fd >= 0 && m == 3) {
@@ -276,7 +328,8 @@ static int finish_output(sc2_haptic_io_t *io, usb_resources_t *resources,
             result = usb_out_result(resources, &eps[i], io->length);
         } else if (expired) {
             usb_session_note_error(resources, ETIMEDOUT);
-            usb_session_stop_transfer(resources, ops, i, NULL);
+            if (usb_session_stop_transfer(resources, ops, i, NULL) != USB_SESSION_OK)
+                io->uncancelled |= bit;
             io->restart = 1; /* cleanup retries any failed STOP */
             result = -ETIMEDOUT;
         } else continue;
@@ -285,6 +338,10 @@ static int finish_output(sc2_haptic_io_t *io, usb_resources_t *resources,
     }
     if (io->pending) return 1;
     int via = io->method == 4 ? 4 : 1;
+    /* Back off even when the failed report has already been superseded.
+     * Service encodes the newest live demand below, never the stale bytes. */
+    if (io->method == 0 && io->motor && !io->stopping && io->result)
+        io->probe_out_at = now_ms() + AUTO_REPROBE_MS;
     if (io->method == 0 && io->result && !expired && current_report(io)) {
         via = 2;
         io->result = ctrl_report(resources->fd, iface, 2, io->bytes, io->length);
@@ -312,7 +369,11 @@ void sc2_haptic_service(sc2_haptic_io_t *io, slot_registry_token_t owner,
     uint16_t left = 0, right = 0;
     pthread_mutex_lock(&q_lock);
     if (!is_owner_locked(owner)) { pthread_mutex_unlock(&q_lock); return; }
-    if (r_active && t >= r_until) {
+    if (!r_active && io->stop_required &&
+        ((io->stop_routes & ~io->attempted_routes) ||
+         (io->stop_failures < STOP_MAX_FAILURES && t >= io->retry_stop_at))) {
+        send = 1;
+    } else if (r_active && t >= r_until) {
         r_active = 0;
         send = 1;
     } else if (r_active && t >= r_next && !(io->pulse_turn && q_head != q_tail)) {
@@ -324,7 +385,11 @@ void sc2_haptic_service(sc2_haptic_io_t *io, slot_registry_token_t owner,
         io->motor_version = r_version;
         io->motor = 1;
         io->stopping = !left && !right;
-        if (!io->stopping) io->stop_required = 1;
+        if (!io->stopping) {
+            io->stop_required = 1;
+            io->stop_failures = io->attempted_routes = 0;
+            io->retry_stop_at = 0;
+        }
         io->pulse_turn = 1;
     }
     pthread_mutex_unlock(&q_lock);
@@ -332,7 +397,7 @@ void sc2_haptic_service(sc2_haptic_io_t *io, slot_registry_token_t owner,
         steam_feedback_encode_rumble(b, sizeof(b), left, right);
         send_report(io, resources, ops, eps, out_opened, iface, n_extra, b,
                     STEAM_HAPTIC_RUMBLE_SIZE);
-        if (io->pending || now_ms() - t >= 2) return;
+        if (io->pending || io->restart || now_ms() - t >= 2) return;
     }
     uint8_t n = 0;
     pthread_mutex_lock(&q_lock);
@@ -385,7 +450,7 @@ int sc2_haptic_session_release(sc2_haptic_io_t *io, slot_registry_token_t owner,
     uint64_t version = r_version;
     pthread_mutex_unlock(&q_lock);
 
-    int ok = !stop && !io->stop_required && !io->pending;
+    int ok = !stop && !io->stop_required && !io->pending && !io->uncancelled;
     if (resources && resources->fd >= 0) {
         int64_t deadline = now_ms() + 200;
         drain_output(io, resources, ops, eps, iface, deadline);
@@ -397,11 +462,16 @@ int sc2_haptic_session_release(sc2_haptic_io_t *io, slot_registry_token_t owner,
             if (n_extra < 0) n_extra = 0;
             if (n_extra > SC2_HAP_MAX_OUT) n_extra = SC2_HAP_MAX_OUT;
             if (n > 0) {
-                send_report(io, resources, ops, eps, out_opened, iface, n_extra, report, (uint8_t)n);
-                drain_output(io, resources, ops, eps, iface, deadline);
+                io->attempted_routes = 0;
+                do {
+                    send_report(io, resources, ops, eps, out_opened, iface, n_extra, report, (uint8_t)n);
+                    drain_output(io, resources, ops, eps, iface, deadline);
+                } while ((io->stop_routes & ~io->attempted_routes) && now_ms() < deadline);
             }
         }
-        ok = !io->stop_required && !io->pending;
+        /* A control zero cannot acknowledge an older OUT that failed
+         * cancellation. Its buffer still belongs to session cleanup. */
+        ok = !io->stop_required && !io->pending && !io->uncancelled;
     }
     pthread_mutex_lock(&q_lock);
     q_closing = 0;
