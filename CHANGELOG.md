@@ -2,6 +2,32 @@
 
 DEV entries describe software and build verification. They do not establish physical PS5 compatibility. The dev.1–dev.9 and v1.0.0-experimental.1/.2 GitHub releases and tags were removed during the 1.0.0 Experimental consolidation; the entries below remain historical records and their assets are archived outside the repository.
 
+## v1.7.0-experimental
+
+2026-12-27 · Cumulative update since v1.6.5. Includes all seven experimental builds from v1.6.6 through v1.6.12 and the final follow-up fixes (F127–F217). Physical PS5 and phone testing remain pending.
+
+### Bug Fixes
+
+- The controller releases queued Steam/PS input on disconnect and waits for a valid report before resuming. Toggle bindings reset when a game changes or restarts and survive unrelated saves or a single missed game lookup.
+- Bridge, DualSense hand-off and Game Hooks retain their independent settings. A failed write warns when the previous setting may return after restart.
+- First launch keeps watching for games if the profile folder is temporarily unavailable. After storage recovery, creating Default and saving a game profile restores automatic selection without restarting the payload.
+- Repeated recovery attempts reuse the backup of the same damaged Default. Earlier backups of other versions stay intact.
+- A second request while Media tile registration is running now reports that the first request is still in progress. Global registration still requires separate consent.
+- Saving, copying and deleting profiles check for changes from other editors. If a restored profile disappears again, the console keeps the draft and asks before recreating it.
+- Reconnecting a phone preserves the draft. A rejected save offers **Save changes** after pairing again. **Check save** only reads the stored profile and never resends edits.
+- Both profile selectors show the current name in automatic and locked modes. Old status replies cannot undo a confirmed rename. A temporary fallback keeps the selected lock visible.
+- In mobile WebKit, the first tap on Save applies rounded and limited numeric values. Rotation, reloading and quick scrolling keep the selected section and header in view.
+- USB feedback preserves pending motor stops across channel switches and delayed transfers. Late game vibration no longer cancels the pause signal. Classic rumble remains available while Game Hooks is waiting or unavailable.
+
+### New Features / Improvements
+
+- This update combines the changes from v1.6.6 through v1.6.12 and the final fixes from December 27 in one ELF. Reload open settings pages after updating.
+- The console offers **Create Default** for a missing profile and **Recover Default** for a damaged one. Registration and profile requests stop waiting after eight seconds and explain how to check the outcome.
+- **New code** renews phone access and checks the network again. It keeps a valid listening address when interface order changes, refreshes the subnet and replaces an address that is no longer available.
+- Large profile libraries load in pages. The editor keeps the selected profile during list failures, offers draft export after conflicts and makes small controller targets easier to tap.
+- USB input and button releases take priority over feedback. Short pulses can run during sustained rumble. Automatic fallback limits retries and tracks which channels still need a stop.
+- Diagnostics distinguish saved settings from running services and report the active feedback source, fallback results and unconfirmed motor stops. Offline pages clear stale input and gyro indicators.
+
 ## v1.6.12-experimental
 
 2026-12-27 · Experimental release following the v1.6.11 and first-launch audits. Physical PS5 and phone verification remains pending.

@@ -31,13 +31,16 @@ One native payload takes input from one **Steam Controller 2026** over USB-C or 
 
 **Game feedback** uses classic PS4-style rumble automatically when the virtual pad exposes it. PS5-native haptics use opt-in experimental game hooks, which are off by default. Trigger effects can translate into vibration. Use **Vibration test** to check feedback from the controller itself. [Feedback and setup details](docs/development/LOADING.md#safe-defaults-and-in-game-feedback)
 
-### Changes in v1.6.12-experimental
+### Changes in v1.7.0-experimental
 
-- **First launch.** If the console could not save the initial profile, fix the storage issue and select **Create Default**. A stalled request to register the Media tile now returns control after eight seconds.
-- **Phone editing.** Save a number with one tap. After a network change, choose **New code** on the console and scan the updated QR code. Reconnecting preserves newer drafts while the editor checks an interrupted save.
-- **Vibration.** Switching USB output channels preserves pending stop commands. Pausing SteamController-PS5 preserves the short feedback signal even when game vibration stops.
+One ELF combines the December 27 updates from v1.6.6 through v1.6.12 and the final fixes. **Reload any open settings pages after updating.**
 
-[Full changelog](CHANGELOG.md#v1612-experimental)
+- **First launch.** After fixing a storage problem, choose **Create Default** for a missing profile or **Recover Default** for a damaged one. Automatic game selection can resume without restarting the payload.
+- **Profiles and phone editing.** The editor keeps your draft if another editor changes the profile. Reconnect after an interrupted save to check what reached the console. Both profile selectors follow renames.
+- **Input and vibration.** Switching games clears held Toggle buttons. The USB reader handles input before feedback, preserves pending motor stops and keeps late game vibration from cancelling the pause signal.
+- **Diagnostics.** Check which settings are running, which were saved and whether each vibration channel confirmed a stop.
+
+[Full changelog](CHANGELOG.md#v170-experimental)
 
 ## Visual remapping
 
@@ -61,7 +64,7 @@ The host preview shows the current source. The four separate views highlight eve
 
 **No tile?** On the PS5 itself, open `http://127.0.0.1:8090/` in an available browser. You can use settings there or retry from **Settings & help → PS5 tile → Create tile on PS5**. Automatic registration requires the per-title installer. The optional global fallback requires separate confirmation and may register other staged applications.
 
-If registration times out, check **Media** before trying again. The console may still complete the request.
+If registration times out, check **Media** before trying again. While the first request is still running, a retry shows its status and leaves the installer alone.
 
 ### Edit from your phone
 
@@ -73,7 +76,7 @@ The screenshot uses an example address and PIN. Use the values shown on your PS5
 
 Phone access starts off, lasts up to one hour and can be ended from **On phone → Turn off**. The code is valid for five minutes and one use. Phone access uses local HTTP and is limited to existing profile edits. [Phone setup and limits](docs/development/LOADING.md#edit-from-your-phone)
 
-If the connection drops during a save, choose **Check save**. The editor checks what was stored and leaves newer changes open. Choose **Save changes** again to save those edits. If the profile was deleted on the console, choose **Export draft** before **Open Default** to keep a local copy.
+If the connection drops during a save, reconnect and look at the save bar. **Check save** reads what reached the console. **Save changes** submits the open draft. If your access expired, request **New code** on the console and pair again. If the profile was deleted on the console, choose **Export draft** before **Open Default** to keep a local copy.
 
 For troubleshooting, open **Settings & help → Diagnostics** to copy or download a report with build, USB and virtual-controller status. If the Media tile is absent, type `http://127.0.0.1:8090/` in an available PS5 browser while the payload is running. The app log files are `/data/ghostpad/gc_status.log` and `/data/ghostpad/gc_status.log.prev`; retrieve them with the console file-transfer tool already in use if the WebUI is unavailable. Review logs before sharing. [Report a problem](.github/ISSUE_TEMPLATE/bug_report.yml)
 

@@ -1798,3 +1798,7 @@ Compared both tagged source trees and pinned GitHub references, reran normal and
 ## 2026-12-27 UTC — F208–F217
 
 Confirmed reported scenarios against the released source and compared pinned projects. Committed storage recovery (569feb1), pause feedback (7054686), phone listener selection (80dc2c7), installation admission (d84d384) and WebUI regressions (28e7a46). [Evidence](TEST_LOG.md#fix-208-217). No console access.
+
+## 2026-12-27 UTC — v1.7.0-experimental preparation
+
+Owner confirmed the experimental suffix and requested one cumulative prerelease covering December 27, followed by removal of earlier tags and a README refresh. Prepared the version, workflow default, Payload Manager metadata, loading guide and cumulative changelog. Earlier builds are in main history. The v1.6.12 review is closed through 28e7a46. Await exact-source CI and DEV verification before changing downloads or retiring tags. Hardware testing remains on hold.
