@@ -2,6 +2,25 @@
 
 DEV entries describe software and build verification. They do not establish physical PS5 compatibility. The dev.1–dev.9 and v1.0.0-experimental.1/.2 GitHub releases and tags were removed during the 1.0.0 Experimental consolidation; the entries below remain historical records and their assets are archived outside the repository.
 
+## v1.6.7-experimental
+
+2026-12-27 · Experimental release following the v1.6.6 regression audit. Physical PS5 testing remains pending.
+
+### Bug Fixes
+
+- Switching games releases buttons held by Toggle, even when both games use Default or the same locked profile.
+- Short haptic pulses get a turn during continuous rumble. Repeated motor levels no longer restart the refresh timer.
+- USB shutdown waits for outstanding feedback transfers and reports an unconfirmed motor stop. Auto skips retries of superseded or expired motor commands.
+- After a temporary feedback read failure, sustained vibration resumes from fresh game data even when the sequence number stays the same.
+- Pause and Resume stay disabled while the settings page is offline. Slow responses can now update Game Hooks status without being discarded by the next poll.
+- Duplicating a profile keeps edits made while the copy was being created. The editor shows the selected copy even if the profile list fails to refresh.
+- Deleting a profile checks for changes saved by another editor. A successful deletion removes the old entry from the selector.
+
+### New Features / Improvements
+
+- Reload any open settings pages after updating. If a profile has changed since you opened it, the editor lets you export your draft or reload the saved version before deleting.
+- Added regression tests for game transitions, USB feedback and shutdown, slow connections and simultaneous profile editing in two browser tabs.
+
 ## v1.6.6-experimental
 
 2026-12-27 · Experimental release following the desktop audit. Physical PS5 testing remains pending.

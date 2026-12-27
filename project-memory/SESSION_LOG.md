@@ -1688,3 +1688,7 @@ Compared 3e4b370 with 93c04c4 and checked the downloaded release asset. Main 866
 ## 2026-12-27 — F139–F149 repair pass
 
 Owner requested all eleven fixes without console testing. Read pinned PuckbridgePS5, OmniPad-PS5 and SDL sources for comparison. Local commits 79de802, e979d58, d0d480d and 642bf48. [Tests and local ELF receipt](TEST_LOG.md#fixes-139-149). No push or release. Next offline check is `make -C tests clean test && make -C tests sanitize && python3 payload/gen_html.py && bash scripts/run_webui_browser.sh`. Physical checks remain on hold.
+
+## 2026-12-27 — v1.6.7-experimental preparation
+
+Owner requested a version bump, changelog and publication after CI. Include F139–F149. Select the full versioned main SHA only after all its push checks pass. Use the manual DEV workflow, verify the release and all seven assets, then update the public download links. No PS5 testing.
