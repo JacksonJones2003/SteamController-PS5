@@ -1782,3 +1782,7 @@ Fixed F197–F203 in 1d09004, 6af2f8f and d45cec6. Compared pinned upstream mech
 ## 2026-12-27 UTC — F204–F207
 
 Implemented local console creation and one-tap numeric saves in 66f3f9d, bounded tile requests and network refresh in 1aa2b04. Compared pinned upstream mechanisms without importing code. Replayed first launch on Chromium and WebKit and updated the loading guide. [Evidence, failed attempts and limitations](TEST_LOG.md#fix-204-207). Next repeatable check is `bash scripts/run_webui_browser.sh`. No push, release, console or physical phone test.
+
+## 2026-12-27 UTC — v1.6.12-experimental preparation
+
+Owner requested a prerelease after CI. Updated version, metadata, workflow inputs, README, loading guide and changelog for F197–F207. Keep download links on the last verified tag until the selected commit passes push checks, manual DEV gates and remote asset verification. Physical tests remain NOT_RUN.

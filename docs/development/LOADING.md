@@ -1,8 +1,8 @@
 # Experimental DEV build: loading and configuration
 
-Current prerelease: [v1.6.11-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.11-experimental). Use its one ELF and matching checksum. The FW 13.20 result in issue #11 applies to the reporter's patch. This release still needs controlled console verification.
+Current prerelease: [v1.6.12-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.12-experimental). Use its one ELF and matching checksum. The FW 13.20 result in issue #11 applies to the reporter's patch. This release still needs controlled console verification.
 
-After updating to v1.6.11-experimental, reload any open settings pages. If the profile list is unavailable, the selector keeps the profile you are editing. After deleting a profile, use **Retry loading** if Default fails to open. On the console you can also restore a local draft with **Restore profile** if the ID is still available.
+After updating to v1.6.12-experimental, reload any open settings pages. If the profile list is unavailable, the selector keeps the profile you are editing. After deleting a profile, use **Retry loading** if Default fails to open. On the console you can also restore a local draft with **Restore profile** if the ID is still available.
 
 
 **Experimental development build. Not verified on physical PS5 hardware. PS5 firmware 13.60 is the intended test environment, not a confirmed compatible firmware. Use at your own risk.**
@@ -18,10 +18,10 @@ This is a native PS5 ELF, not a PKG/FPKG. A stock console cannot load it using t
 
    ```sh
    # Linux
-   ELF=SteamController-PS5-v1.6.11-experimental.elf
+   ELF=SteamController-PS5-v1.6.12-experimental.elf
    sha256sum --check "$ELF.sha256"
    # macOS
-   ELF=SteamController-PS5-v1.6.11-experimental.elf
+   ELF=SteamController-PS5-v1.6.12-experimental.elf
    shasum -a 256 -c "$ELF.sha256"
    ```
 
@@ -29,7 +29,7 @@ This is a native PS5 ELF, not a PKG/FPKG. A stock console cannot load it using t
 4. Start your independently confirmed compatible payload loader. If it accepts an ELF over TCP, send the verified file to its actual port:
 
    ```sh
-   ELF=SteamController-PS5-v1.6.11-experimental.elf
+   ELF=SteamController-PS5-v1.6.12-experimental.elf
    nc -w 8 <PS5-IP> <loader-port> < "$ELF"
    ```
 
@@ -39,16 +39,16 @@ This is a native PS5 ELF, not a PKG/FPKG. A stock console cannot load it using t
 
 Stop the running payload and wait for its shutdown to finish. Verify and load the current ELF using the steps above. Keep the previous verified file for rollback.
 
-## First launch — v1.6.11-experimental
+## First launch — v1.6.12-experimental
 
 1. Load the verified ELF once. It creates its data directory and Default profile on first use. The WebUI, metadata and icon are embedded. You do not need to upload a separate folder or icon.
 2. Wait for **WebUI ready**, then connect the controller by USB-C or Puck. Look for **Media → Steam Controller Settings** (Russian title **Настройки Steam Controller**). Automatic registration depends on the per-title installer.
 3. Open the tile on the PS5. The local page needs no pairing code. Select **Default**, edit a setting, choose **Save changes** and wait for **Saved**.
 4. After a reboot, run the ELF again before opening the tile. The tile launches the local settings page. It cannot start the controller service.
 
-**If Default does not load**, choose **Retry loading** after resolving any storage error. In builds with [F204–F207](FIRST_LAUNCH_AUDIT_1.6.11.md), choose **Create Default** on the console if the file is missing. **Recover Default** is for a damaged file. The editor reloads the profile after a successful write. These changes are pending release.
+**If Default does not load**, choose **Retry loading** after resolving any storage error. Choose **Create Default** on the console if the file is missing. **Recover Default** is for a damaged file. The editor reloads the profile after a successful write.
 
-**If the tile is missing**, open `http://127.0.0.1:8090/` in an available browser on the PS5 itself while the ELF is running. You can use that page directly. To retry registration, select **Settings & help → PS5 tile → Create tile on PS5**. The optional global installer may register other staged apps and requires a separate confirmation. If the result is unclear, check Media before making another request. Builds with F206 stop waiting for a reply after eight seconds. Registration may still finish. A console without a registered tile or an available browser has no supported way to display the phone code.
+**If the tile is missing**, open `http://127.0.0.1:8090/` in an available browser on the PS5 itself while the ELF is running. You can use that page directly. To retry registration, select **Settings & help → PS5 tile → Create tile on PS5**. The optional global installer may register other staged apps and requires a separate confirmation. If the result is unclear, check Media before making another request. The page stops waiting for a reply after eight seconds. Registration may still finish. A console without a registered tile or an available browser has no supported way to display the phone code.
 
 The console listener keeps its IPv4 loopback binding and Host/Origin validation. Other processes with console loopback access can use the local WebUI. Tile registration and console browser behavior remain unverified on physical hardware.
 
@@ -56,16 +56,16 @@ The console listener keeps its IPv4 loopback binding and Host/Origin validation.
 
 1. Put the phone and PS5 on the same trusted home network. On the PS5 WebUI, open **On phone** in the header and select **Enable phone access**.
 2. Scan the QR code or enter the displayed `http://IP:port/` address. Enter the two groups of four digits on your phone within five minutes. You can enter or paste them with or without the space.
-3. Select **Default** or another existing profile and edit your bindings. On v1.6.11-experimental, finish numeric input with Done or Enter. Builds with F205 allow saving directly after typing. Choose **Save changes** and wait for **Saved**. Saving reloads the active profile. The setup window can be closed on PS5 while the phone remains paired.
+3. Select **Default** or another existing profile and edit your bindings. You can tap **Save changes** directly after typing a number. Wait for **Saved**. Saving reloads the active profile. The setup window can be closed on PS5 while the phone remains paired.
 4. Select **Turn off** on PS5 to revoke access. **New code** revokes the preceding session and starts a fresh one. Access also expires after one hour or when the payload stops.
 
-If the PS5 changes networks, connect both devices to the same network again. On v1.6.11-experimental, choose **Turn off** and then **Enable phone access**. In builds with F207, select **New code**. Scan the current QR code and enter the new digits. If the console cannot open a local address, check the network and enable phone access again. Never enter the console’s 127.0.0.1 address on a phone.
+If the PS5 changes networks, connect both devices to the same network again. On the console choose **On phone → New code**. Scan the current QR code and enter the new digits. If the console cannot open a local address, check the network and enable phone access again. Never enter the console’s 127.0.0.1 address on a phone.
 
 The listener binds a specific local IPv4 address. Phone peers must be on its local subnet. Enrollment is single-use and limited to five attempts. The phone credential is held in memory and scoped to the paired address. Phone access uses unencrypted HTTP, so enable it on a trusted home network. PS5 system controls, logs, diagnostics, profile creation and deletion remain available from the console. A physical PS5-to-phone session is still unverified.
 
-### Profile editing and feedback in v1.6.11
+### Profile editing and feedback in v1.6.12
 
-Wait for the profile to load before editing. If Save times out, the editor reads the stored profile once. Use **Check save** to repeat this check without sending another save. The check compares the stored profile with the values you sent. Save, Rename and the prompt to save before leaving also check an unresolved write first. Later edits remain unsaved until you choose **Save changes** again. Reconnecting a phone refreshes a clean profile and preserves an open draft. If a locked profile cannot be read, the console identifies the temporary fallback and keeps your choice. If the pairing code expires or is replaced, use the current code shown on the console.
+Wait for the profile to load before editing. If Save times out, the editor reads the stored profile once. Use **Check save** to repeat this check without sending another save. The check compares the stored profile with the values you sent. If a restore never reached the console and the profile is still missing, choose **Restore profile** and confirm the retry. Save, Rename and the prompt to save before leaving also check an unresolved write first. Later edits remain unsaved until you choose **Save changes** again. Reconnecting a phone refreshes a clean profile and preserves an open draft. If a locked profile cannot be read, the console identifies the temporary fallback and keeps your choice. If the pairing code expires or is replaced, use the current code shown on the console.
 
 If the profile was deleted while your phone was offline, use **Export draft** to keep a copy. Choose **Open Default** to leave that profile. Only the console can recreate it. If the profile you just copied changes before it opens, the original draft stays open.
 

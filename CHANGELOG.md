@@ -2,6 +2,26 @@
 
 DEV entries describe software and build verification. They do not establish physical PS5 compatibility. The dev.1–dev.9 and v1.0.0-experimental.1/.2 GitHub releases and tags were removed during the 1.0.0 Experimental consolidation; the entries below remain historical records and their assets are archived outside the repository.
 
+## v1.6.12-experimental
+
+2026-12-27 · Experimental release following the v1.6.11 and first-launch audits. Physical PS5 and phone verification remains pending.
+
+### Bug Fixes
+
+- If a restore request never reached the console, **Check save** offers **Restore profile** again. A retry requires confirmation and leaves any newly created profile intact.
+- After a phone reconnects, the editor checks an interrupted save in the new session and preserves newer edits.
+- A temporary storage error no longer marks an existing phone profile as deleted.
+- Rotating a phone at the top of the editor keeps the profile selector visible. Renaming the active profile updates its name in the selector.
+- Tapping **Save changes** immediately after typing a number now saves on the first tap in mobile WebKit.
+- A delayed vibration pulse no longer clears a pending stop when the USB output channel changes.
+- Stopping game vibration during a pause now preserves the pause feedback signal.
+
+### New Features / Improvements
+
+- If first launch could not save Default, choose **Create Default** on the console after resolving the storage issue. **Recover Default** still backs up a damaged file before replacing it.
+- Both manual tile registration options stop waiting after eight seconds without a reply. The editor asks you to check PS5 Media before retrying.
+- **New code** checks the current network address and subnet, disconnects the previous phone and refreshes the QR code. If no usable address is available, phone access turns off.
+
 ## v1.6.11-experimental
 
 2026-12-27 · Experimental release following the v1.6.10 audit. Physical PS5 testing remains pending.

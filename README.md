@@ -31,11 +31,13 @@ One native payload takes input from one **Steam Controller 2026** over USB-C or 
 
 **Game feedback** uses classic PS4-style rumble automatically when the virtual pad exposes it. PS5-native haptics use opt-in experimental game hooks, which are off by default. Trigger effects can translate into vibration. Use **Vibration test** to check feedback from the controller itself. [Feedback and setup details](docs/development/LOADING.md#safe-defaults-and-in-game-feedback)
 
-### Changes in v1.6.11-experimental
+### Changes in v1.6.12-experimental
 
-The editor keeps your draft if someone changes a copy before it opens. After a phone reconnects, a delayed response cannot undo a confirmed save in the editor. Rotating the phone keeps the selected section in view.
+- **First launch.** If the console could not save the initial profile, fix the storage issue and select **Create Default**. A stalled request to register the Media tile now returns control after eight seconds.
+- **Phone editing.** Save a number with one tap. After a network change, choose **New code** on the console and scan the updated QR code. Reconnecting preserves newer drafts while the editor checks an interrupted save.
+- **Vibration.** Switching USB output channels preserves pending stop commands. Pausing SteamController-PS5 preserves the short feedback signal even when game vibration stops.
 
-Vibration stops now take priority when USB channels change. Short pause and resume signals can wait up to 200 ms for their first send attempt before their duration starts. [Full changelog](CHANGELOG.md#v1611-experimental)
+[Full changelog](CHANGELOG.md#v1612-experimental)
 
 ## Visual remapping
 
@@ -59,11 +61,11 @@ The host preview shows the current source. The four separate views highlight eve
 
 **No tile?** On the PS5 itself, open `http://127.0.0.1:8090/` in an available browser. You can use settings there or retry from **Settings & help → PS5 tile → Create tile on PS5**. Automatic registration requires the per-title installer. The optional global fallback requires separate confirmation and may register other staged applications.
 
-**Changes pending release** · [First-launch fixes](docs/development/FIRST_LAUNCH_AUDIT_1.6.11.md) add **Create Default** for a missing profile, let you save directly after typing a number, limit the wait for tile registration and refresh the phone address with **New code**. The download above remains v1.6.11-experimental.
+If registration times out, check **Media** before trying again. The console may still complete the request.
 
 ### Edit from your phone
 
-With your PS5 and phone on the same trusted home network, open **On phone → Enable phone access** in the WebUI. Scan the QR code or enter the displayed IP address and port, then enter the two groups of four digits shown on the console. On your phone, select **Default** or another existing profile. Finish any numeric input, choose **Save changes** and wait for **Saved**. The payload reloads the active profile without a restart.
+With your PS5 and phone on the same trusted home network, open **On phone → Enable phone access** in the WebUI. Scan the QR code or enter the displayed IP address and port, then enter the two groups of four digits shown on the console. On your phone, select **Default** or another existing profile. Choose **Save changes** and wait for **Saved**. The payload reloads the active profile without a restart.
 
 ![Phone setup popup with QR code, full IPv4 address and port, and a PIN in two groups of four](docs/images/remap/phone-setup.png)
 
