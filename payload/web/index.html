@@ -380,7 +380,8 @@ dialog.profile-guard::backdrop{background:#0009}
   <section id="tab-remap" role="tabpanel" aria-labelledby="tabbtn-remap">
     <div id="listError" role="alert" class="card" hidden>Profile list unavailable. <button id="retryList">Retry list</button></div>
     <div id="loadError" role="alert" class="card" hidden>Profile unavailable. <button id="retryLoad">Retry loading</button></div>
-    <div id="conflict" role="alert" class="card" hidden>Profile changed or deleted elsewhere. Your draft is still here.
+    <div id="conflict" role="alert" class="card" hidden><span id="conflictNote">Profile changed or deleted elsewhere. Your draft is still here.</span>
+      <span id="deletedNote" hidden>Profile deleted. Export this draft or open Default. Create the profile again on PS5 to edit it on your phone.</span>
       <button id="keepDraft">Export draft</button> <button id="reloadSaved">Reload saved version</button></div>
     <div id="profileRecovery" class="card" hidden><b>Default profile cannot be read</b><p>Recover compiled defaults and preserve the damaged file as a backup. Other game profiles are kept.</p><button id="recoverDefault">Recover Default</button></div>
 
@@ -632,7 +633,8 @@ dialog.profile-guard::backdrop{background:#0009}
 
 <dialog id="profileGuard" class="profile-guard" aria-labelledby="profileGuardTitle">
   <h3 id="profileGuardTitle">Unsaved profile changes</h3>
-  <p>Save and confirm your changes before continuing, or discard this draft.</p>
+  <p id="guardNote">Save and confirm your changes before continuing, or discard this draft.</p>
+  <p id="guardDeleted" hidden>Discard this local draft? Cancel to export it first.</p>
   <div class="guard-actions"><button id="guardSave">Save</button><button id="guardDiscard">Discard</button><button id="guardCancel" autofocus>Cancel</button></div>
 </dialog>
 <script>/*__QR_ENCODER__*/</script>
@@ -689,6 +691,7 @@ function outputAccessibleLabel(k){return PS_SYMBOLS[k]?`${OUTNAME[k]} (${PS_SYMB
 function outputChoice(k){return PS_SYMBOLS[k]?esc(outputLabel(k)):`${outputIcon(k)}${esc(outputLabel(k))}`}
 
 let editorRevision="",cur={}, saved="", editing="default", profiles=[], status={}, games=[], sheetKey=null,saveUnconfirmed=false;
+let writeGeneration=0,phoneDeleted=false;
 let navigationGeneration=0,editorGeneration=0,listGeneration=0,guardPromise=null,savePromise=null,pendingSave=null;
 const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -787,10 +790,15 @@ function dirty(){const d=isDirty();const bar=$("#savebar");bar.classList.toggle(
   if(d)bar.removeAttribute("inert");else bar.setAttribute("inert","");
   bar.setAttribute("aria-hidden",d?"false":"true");$("#saveName").textContent=pname(editing);
   $("#checkSave").hidden=!saveUnconfirmed;
-  const deleted=editorRevision==="new";
+  const deleted=phoneDeleted||editorRevision==="new";
+  $("#rename").disabled=phoneDeleted;
+  $("#guardSave").hidden=$("#guardNote").hidden=$("#conflictNote").hidden=phoneDeleted;
+  $("#guardDeleted").hidden=$("#deletedNote").hidden=!phoneDeleted;
+  $("#reloadSaved").textContent=phoneDeleted?"Open Default":"Reload saved version";
+  $("#save").disabled=saving||phoneDeleted;
   $("#del").disabled=deleted||editing==="default";
-  $("#save").textContent=deleted?"Restore profile":"Save changes";
-  $("#guardSave").textContent=deleted?"Restore profile":"Save";
+  $("#save").textContent=phoneDeleted?"Deleted":saveUnconfirmed?"Check save":deleted?"Restore profile":"Save changes";
+  $("#guardSave").textContent=saveUnconfirmed?"Check save":deleted?"Restore profile":"Save";
   const s=$("#pstate");
   s.textContent=!saved?($("#loadError").hidden?"Loading…":"Not loaded"):saveUnconfirmed?"Save not confirmed":
     deleted?(d?"Deleted · local draft":"Deleted"):d?"Unsaved changes":"Saved";
@@ -920,7 +928,20 @@ function measure(){
   if(style.getPropertyValue("--hh")!==height)style.setProperty("--hh",height);
 }
 if(typeof ResizeObserver==="function")new ResizeObserver(measure).observe($("header"));
-addEventListener("resize",measure);
+let layoutWidth=innerWidth,resizeFrame=0;
+addEventListener("resize",()=>{
+  measure();
+  // Ignore keyboard and browser-bar height changes. A width change
+  // reflows cards. Restore only the section still selected after layout.
+  if(innerWidth===layoutWidth)return;
+  layoutWidth=innerWidth;
+  const page=tab,id=sec[tab];
+  cancelAnimationFrame(resizeFrame);
+  resizeFrame=requestAnimationFrame(()=>{
+    resizeFrame=0;
+    if(page===tab&&id===sec[tab]&&id){measure();goSec(id,true)}
+  });
+});
 function showTab(t,push){if(!TABS.includes(t))t="remap";
   if(t!==tab)saveScroll();tab=t;
   $$("nav.tabs button").forEach(x=>x.setAttribute("aria-selected",x.dataset.tab===t));
@@ -960,7 +981,9 @@ function settleScroll(){
   if(targetY===null||Math.abs(scrollY-targetY)>2)trackSec();
   targetY=null;saveScroll();
 }
-function manualScroll(){targetY=null}
+function manualScroll(){
+  cancelAnimationFrame(resizeFrame);resizeFrame=0;targetY=null;
+}
 for(const type of ["wheel","touchmove"])addEventListener(type,manualScroll,{passive:true});
 addEventListener("keydown",event=>{
   if(["ArrowUp","ArrowDown","PageDown","PageUp","Home","End"," "].includes(event.key))manualScroll();
@@ -968,7 +991,7 @@ addEventListener("keydown",event=>{
 addEventListener("scroll",()=>{
   clearTimeout(tScroll);tScroll=setTimeout(settleScroll,160);
   if(rafS)return;
-  rafS=requestAnimationFrame(()=>{rafS=0;if(targetY===null)trackSec()});
+  rafS=requestAnimationFrame(()=>{rafS=0;if(!resizeFrame&&targetY===null)trackSec()});
 },{passive:true});
 function trackSec(){const secs=sections();if(!secs.length)return;
   const th=hh()+parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sub"))+40;let a=secs[0];
@@ -979,6 +1002,11 @@ function trackSec(){const secs=sections();if(!secs.length)return;
   if(current&&Math.abs(current.getBoundingClientRect().top-a.getBoundingClientRect().top)<1)return;
   if(sec[tab]!==a.dataset.sec){sec[tab]=a.dataset.sec;paintSub();syncHash(false)}}
 function saveScroll(){
+  // On reload or tab change during motion, the hash is authoritative.
+  // Never label a partial scroll offset with the destination section.
+  if(resizeFrame||(targetY!==null&&Math.abs(scrollY-targetY)>2)){
+    delete scrolls[tab];sstore("pb.scroll",JSON.stringify(scrolls));return;
+  }
   const previous=scrolls[tab];
   // A rotation immediately before reload must not relabel portrait pixels.
   if(previous?.y===scrollY&&previous.section===sec[tab]&&previous.width!==innerWidth)return;
@@ -1311,7 +1339,7 @@ async function canLeaveProfile(){
 }
 function operationCurrent(ticket,stamp){return ticket===navigationGeneration&&stamp===draftStamp()&&!$("#sheet").classList.contains("show")}
 function commitProfile(id,loaded,revision,push){
-  ++editorGeneration;editorRevision=revision;editing=id;
+  ++editorGeneration;editorRevision=revision;editing=id;phoneDeleted=false;
   $("#loadError").hidden=$("#conflict").hidden=true;
   cur=loaded;saved=fmt(cur);saveUnconfirmed=false;pendingSave=null;
   $("#profileFields").disabled=false;$("#profileFields").removeAttribute("inert");
@@ -1319,30 +1347,56 @@ function commitProfile(id,loaded,revision,push){
   if(history.state?.profileLocation)history.replaceState(null,"",location.hash);
   syncHash(push);return true;
 }
+function markPhoneDeletion(id,error){
+  if(!phoneClient||error.status!==404||id!==editing||!saved)return false;
+  phoneDeleted=true;pendingSave=null;saveUnconfirmed=false;
+  $("#loadError").hidden=true;$("#conflict").hidden=false;
+  dirty();return true;
+}
 async function rejoinEditor(){
   // Pairing can finish while a previous draft or its binding sheet is open.
   // Refresh the library even if the previously selected ID has disappeared.
   const ticket=++navigationGeneration,id=editing,stamp=draftStamp(),token=phoneToken;
-  const current=()=>ticket===navigationGeneration&&id===editing&&token===phoneToken;
+  // A completed save may leave the text unchanged while advancing the
+  // revision. Invalidate both stale successes and stale failures.
+  const generation=writeGeneration;
+  const current=()=>ticket===navigationGeneration&&id===editing&&token===phoneToken&&
+    generation===writeGeneration&&!saving;
   const list=refreshList();
+  if(saving)return list;
   try{
     const read=await fetchProfile("/api/profile?id="+encodeURIComponent(id),{cache:"no-store"});
-    if(!current()||saving)return;
+    if(!current())return;
+    if(phoneDeleted){
+      phoneDeleted=false;$("#conflict").hidden=read.revision===editorRevision;dirty();
+    }
     if(!isDirty()&&operationCurrent(ticket,stamp))commitProfile(id,read.profile,read.revision,false);
     else if(read.revision!==editorRevision&&!saveUnconfirmed)$("#conflict").hidden=false;
   }catch(error){
     if(!current())return;
-    if(error.status===404)$("#conflict").hidden=false;
+    if(markPhoneDeletion(id,error))return;
     $("#loadError").hidden=false;$("#retryLoad").onclick=()=>load(id);
     toast("Could not verify this profile. Retry loading or export your draft.");
   }finally{await list}
 }
-async function loadAuthorized(id,ticket,stamp,push=true){
+async function loadAuthorized(id,ticket,stamp,push=true,created=null){
+  const generation=writeGeneration;
   try{
-    const {profile:loaded,revision}=await fetchProfile("/api/profile?id="+encodeURIComponent(id),{cache:"no-store"});
-    if(!operationCurrent(ticket,stamp))return false;
-    return commitProfile(id,loaded,revision,push);
-  }catch(e){if(ticket===navigationGeneration){selectionCommitted();$("#loadError").hidden=false;$("#retryLoad").onclick=()=>load(id);dirty();if(id==="default"&&e.status===500)$("#profileRecovery").hidden=false;toast("Profile load failed: "+e.message)}return false}
+    const read=await fetchProfile("/api/profile?id="+encodeURIComponent(id),{cache:"no-store"});
+    if(!operationCurrent(ticket,stamp)||generation!==writeGeneration)return false;
+    if(created&&(created.revision!==read.revision||created.text!==read.text)){
+      selectionCommitted();toast("Created profile changed elsewhere. Your draft is still open.");return false;
+    }
+    return commitProfile(id,read.profile,read.revision,push);
+  }catch(e){
+    if(ticket!==navigationGeneration||generation!==writeGeneration)return false;
+    selectionCommitted();
+    if(markPhoneDeletion(id,e))return false;
+    $("#loadError").hidden=false;$("#retryLoad").onclick=()=>load(id);dirty();
+    if(id==="default"&&e.status===500)$("#profileRecovery").hidden=false;
+    toast("Profile load failed: "+e.message);
+    return false;
+  }
 }
 $("#recoverDefault").onclick=async()=>{
   if(!confirm("Recover Default? The damaged file will be preserved. Unsaved edits will be discarded after successful recovery."))return;
@@ -1403,15 +1457,17 @@ async function refreshList(){
 $("#retryList").onclick=refreshList;
 $("#keepDraft").onclick=()=>$("#exp").click();
 $("#reloadSaved").onclick=()=>{
+  if(phoneDeleted)return load("default");
   if(confirm("Discard this draft and reload the saved profile?"))load(editing,true);
 };
 async function createProfile(id,model){
   const path="/api/profile?id="+encodeURIComponent(id);
-  try{await timedApi(path,{method:"POST",headers:{"X-Profile-Revision":"new"},body:profileWrite(model)})}
+  try{return await fetchProfile(path,{method:"POST",headers:{"X-Profile-Revision":"new"},body:profileWrite(model)})}
   catch(error){
     if(error.status)throw error;
     const read=await fetchProfile(path,{cache:"no-store"});
     if(!sameProfile(read.profile,model))throw new Error("Stored profile differs. Refresh the list before trying again.");
+    return read;
   }
 }
 async function createFor(tid,name){
@@ -1423,31 +1479,54 @@ async function createFor(tid,name){
   try{
     const p={...serverProfile(await timedApi("/api/profile?id=default",{cache:"no-store"})),name:nm||tid};
     if(!operationCurrent(ticket,stamp))return;
-    await createProfile(tid,validatedProfile(p));
+    const created=await createProfile(tid,validatedProfile(p));
     await refreshList();
     if(!operationCurrent(ticket,stamp))return;
-    if(await loadAuthorized(tid,ticket,stamp)){switchTab("remap");toast("Profile created from Default")}
+    if(await loadAuthorized(tid,ticket,stamp,true,created)){switchTab("remap");toast("Profile created from Default")}
   }catch(e){if(ticket===navigationGeneration)toast("Profile creation failed: "+e.message)}
 }
 $("#prof").onchange=e=>load(e.target.value);
+let pendingMode=null,nextLibraryCheck=0;
 function paintMode(){
   const select=$("#mode"),id=status.override||"";
-  const missing=select.querySelector("option[data-missing]");
-  if(missing&&missing.value!==id)missing.remove();
-  if(id&&![...select.options].some(o=>o.value===id)){
-    const option=new Option("Unavailable: "+id,id);
-    option.dataset.missing="";select.add(option);
+  let missing=select.querySelector("option[data-missing]");
+  if(missing&&missing.value!==id){missing.remove();missing=null}
+  if(id){
+    if(![...select.options].some(o=>o.value===id)){
+      missing=new Option("",id);missing.dataset.missing="";select.add(missing);
+    }
+    if(missing){
+      const active=status.active===id&&!status.lock_fallback;
+      missing.textContent=active?"Always "+(status.active_name||id):"Unavailable: "+id;
+    }
   }
   if(select.value!==id)select.value=id;
+}
+function confirmMode(){
+  if(pendingMode===null)return;
+  const requested=pendingMode;
+  pendingMode=null;
+  const active=status.active_name||status.active||"Default";
+  if(status.offline)toast("Profile selection not confirmed. Backend offline.");
+  else if(!requested&&!status.override)toast("Switching automatically per game");
+  else if(requested&&status.override===requested&&status.active===requested&&!status.lock_fallback)
+    toast("Locked to "+(status.active_name||pname(requested)));
+  else toast("Profile selection not confirmed. Using "+active);
 }
 $("#mode").onchange=async e=>{
   if(modeBusy||e.target.disabled)return;
   const value=e.target.value;
   modeBusy=true;e.target.disabled=true;
-  try{await timedApi("/api/override?id="+encodeURIComponent(value),{method:"POST"});
-    toast(value?"Locked to "+pname(value):"Switching automatically per game")}
-  catch(err){toast(err.status?"Profile lock failed: "+err.message:"Profile lock not confirmed. Checking status…")}
-  finally{modeBusy=false;refreshControls()}
+  try{
+    await timedApi("/api/override?id="+encodeURIComponent(value),{method:"POST"});
+    pendingMode=value;
+  }catch(err){
+    if(err.status)toast("Profile lock failed: "+err.message);
+    else pendingMode=value;
+  }finally{
+    if(pendingMode!==null)toast("Checking profile selection…");
+    modeBusy=false;refreshControls();
+  }
 };
 let saving=false;
 // Compare the complete writable model if the server reply to POST was lost.
@@ -1457,12 +1536,17 @@ function sameProfile(a,b){
   return Object.keys(left).length===Object.keys(right).length&&Object.keys(left).every(k=>left[k]===right[k]);
 }
 function saveCurrent(renameTo,checkOnly=false){
+  if(phoneDeleted)return false;
   if(savePromise)return savePromise;
+  // Save, guard Save and Check save all resolve the outstanding operation
+  // before a later explicit write may replace its snapshot.
+  if(pendingSave)checkOnly=true;
   if(!saved){toast("Profile is still loading; nothing was saved");return false}
   if(checkOnly&&(!pendingSave||pendingSave.id!==editing||pendingSave.ticket!==editorGeneration))return false;
   if(!checkOnly&&editorRevision==="new"&&!confirm(`Restore deleted profile "${editing}" from this local draft?`))return false;
   if(renameTo!==undefined)cur.name=renameTo;
   const id=editing,ticket=editorGeneration;
+  ++writeGeneration;
   saving=true;$("#checkSave").disabled=$("#save").disabled=$("#revert").disabled=true;
   savePromise=Promise.resolve().then(async()=>{
     try{
@@ -1479,6 +1563,11 @@ function saveCurrent(renameTo,checkOnly=false){
           attempt.written=await fetchProfile(path,{method:"POST",headers:{"X-Profile-Revision":prior},body:profileWrite(cur)});
           if(editing===id&&ticket===editorGeneration)editorRevision=attempt.written.revision;
         }catch(e){
+          // A rejected POST has a known result. Only a lost reply or
+          // an unverified successful write needs a read-only retry.
+          if(e.status&&pendingSave===attempt){
+            pendingSave=null;saveUnconfirmed=false;
+          }
           if(e.name!=="AbortError")throw e;
           toast("Save timed out. Checking the stored profile…");
         }
@@ -1488,7 +1577,12 @@ function saveCurrent(renameTo,checkOnly=false){
       const confirmed=written?read.revision===written.revision&&read.text===written.text:
         sameProfile(read.profile,parse(submitted));
       if(!confirmed){
-        if(!written&&read.revision===prior)throw new Error("Stored values differ. Your draft is still open.");
+        if(!written&&read.revision===prior){
+          if(checkOnly&&editing===id&&ticket===editorGeneration){
+            pendingSave=null;saveUnconfirmed=false;
+          }
+          throw new Error("Stored values differ. Your draft is still open.");
+        }
         throw Object.assign(new Error("Profile changed during save"),{status:409});
       }
       const canonical=read.profile,applied=fmt(canonical);
@@ -1500,8 +1594,17 @@ function saveCurrent(renameTo,checkOnly=false){
       try{await refreshList()}catch(_){/* the save itself is already confirmed */}
       toast(editing===id&&isDirty()?"Saved earlier changes; newer edits are unsaved":"Saved and confirmed");
       return true;
-    }catch(e){if(editing===id&&ticket===editorGeneration){if([404,409].includes(e.status))$("#conflict").hidden=false;dirty();toast("Save not confirmed: "+(e.name==="AbortError"?"Read timed out. Use Check save.":e.message))}return false}
-    finally{saving=false;$("#checkSave").disabled=$("#save").disabled=$("#revert").disabled=false;savePromise=null}
+    }catch(e){
+      if(editing!==id||ticket!==editorGeneration||markPhoneDeletion(id,e))return false;
+      if([404,409].includes(e.status))$("#conflict").hidden=false;
+      dirty();
+      toast("Save not confirmed: "+(e.name==="AbortError"?"Read timed out. Use Check save.":e.message));
+      return false;
+    }finally{
+      saving=false;savePromise=null;
+      $("#checkSave").disabled=$("#revert").disabled=false;
+      $("#save").disabled=phoneDeleted;
+    }
   });
   return savePromise;
 }
@@ -1520,6 +1623,10 @@ $("#revert").onclick=async()=>{
 /* ── export / import ── */
 $("#rename").onclick=async()=>{
   if(!saved){toast("Profile is still loading");return}
+  if(phoneDeleted||saving)return;
+  const generation=editorGeneration;
+  if(pendingSave&&!await saveCurrent(undefined,true))return;
+  if(generation!==editorGeneration)return;
   const name=prompt("Profile name",cur.name||editing);
   if(name===null)return;
   const trimmed=name.trim();
@@ -1542,13 +1649,13 @@ $("#dup").onclick=async()=>{
   const ticket=++navigationGeneration,stamp=draftStamp();
   try{
     const next=validatedProfile({...cur,name:trimmed});
-    await createProfile(id,next);
+    const created=await createProfile(id,next);
     await refreshList();
     if(!operationCurrent(ticket,stamp)){
       if(ticket===navigationGeneration)toast("Copy created. Your newer edits are still open.");
       return;
     }
-    if(await loadAuthorized(id,ticket,stamp))toast("Profile duplicated")
+    if(await loadAuthorized(id,ticket,stamp,true,created))toast("Profile duplicated")
   }catch(e){toast("Duplicate failed: "+e.message)}
 };
 $("#exp").onclick=()=>{
@@ -1725,14 +1832,21 @@ async function poll(){
     status=fresh;
     paintConnection();
     renderNow();paintLive(status.connected&&!status.paused?status.inputs>>>0:0);paintHap();paintGyro();
-    if(!modeBusy){paintMode();$("#mode").disabled=false}
+    if(!modeBusy){
+      paintMode();confirmMode();$("#mode").disabled=false;
+      // Only a fresh poll can schedule a list repair. Rendering a failed
+      // or incomplete list must never recursively trigger another fetch.
+      if(!phoneClient&&$("#mode option[data-missing]")&&Date.now()>=nextLibraryCheck){
+        nextLibraryCheck=Date.now()+30000;refreshList();
+      }
+    }
     pollDelay=300;
   }catch(e){
     if(epoch!==controlEpoch)return;
     lastConn="";$("#dot").classList.remove("on");$("#dot").classList.remove("paused");
     status={offline:true};paintLive(0);paintGyro();paintHap();renderNow();
     $("#batt").hidden=true;lastBatt="";$("#conn").textContent="Backend offline";pollDelay=1200;
-    $("#mode").disabled=true;
+    $("#mode").disabled=true;confirmMode();
   }finally{
     polling=false;
     if(epoch===controlEpoch){

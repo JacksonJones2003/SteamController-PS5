@@ -136,6 +136,29 @@ async (page) => {
     check(await tv.evaluate(()=>cur.DEADZONE==='27'&&parse(saved).DEADZONE==='24'&&isDirty()&&
       !saveUnconfirmed&&$('#conflict').hidden&&$('#checkSave').hidden),'check confirms only submitted values and preserves newer edits');
     check(await tv.evaluate(()=>saveCurrent()),'next save uses the confirmed revision');
+    for(const action of ['primary','guard','rename'])check(await tv.evaluate(async action=>{
+      let posts=0,lose=true;
+      window.fetch=async(path,opt={})=>{
+        if(!path.startsWith('/api/profile?'))return baseFetch(path,opt);
+        if(opt.method==='POST')posts++;
+        const r=await baseFetch(path,opt);
+        if(lose)throw new DOMException('timeout','AbortError');
+        return r;
+      };
+      setSl('DEADZONE',24);await saveCurrent();lose=false;
+      setSl('DEADZONE',27);
+      let stayed=true;
+      if(action==='guard'){
+        const leaving=canLeaveProfile();$('#guardSave').click();stayed=!await leaving;
+      }else if(action==='rename'){
+        const oldPrompt=window.prompt;
+        window.prompt=()=>{stayed=!saveUnconfirmed&&parse(saved).DEADZONE==='24';return null};
+        await $('#rename').onclick();window.prompt=oldPrompt;
+      }else await $('#save').onclick();
+      window.fetch=baseFetch;
+      return stayed&&posts===1&&cur.DEADZONE==='27'&&parse(saved).DEADZONE==='24'&&isDirty()&&
+        !saveUnconfirmed&&$('#conflict').hidden&&await saveCurrent();
+    },action),action+' checks the pending write before it can submit newer edits');
     check(await tv.evaluate(async()=>{
       window.fetch=async(path,opt={})=>{
         const res=await baseFetch(path,opt);
@@ -309,7 +332,14 @@ async (page) => {
       const top=$('#sec-gyro').getBoundingClientRect().top;
       return top>=$('nav.sub').getBoundingClientRect().bottom&&top<innerHeight-30;
     }),'reloading a gyro link keeps the heading below the mobile header');
-    await phone.setViewportSize({width:844,height:390});await phone.reload();
+    await phone.setViewportSize({width:844,height:390});
+    await phone.waitForTimeout(360);
+    check(await phone.evaluate(()=>{
+      const top=$('#sec-gyro').getBoundingClientRect().top;
+      return location.hash.endsWith('/gyro')&&top>=$('nav.sub').getBoundingClientRect().bottom&&top<innerHeight-30;
+    }),'rotation keeps Gyro visible without a reload');
+    await phone.evaluate(()=>{goSec('buttons',true);goSec('gyro');saveScroll()});
+    await phone.reload();
     await phone.waitForFunction(()=>saved!==''&&$('#conn').textContent==='Controller connected');
     check(await phone.evaluate(()=>{
       const top=$('#sec-gyro').getBoundingClientRect().top;
@@ -338,6 +368,23 @@ async (page) => {
     await phone.locator('#phonePin').fill(pin);await phone.locator('#phonePairForm button').tap();
     await phone.waitForFunction(()=>cur.DEADZONE==='12'&&!$('#phonePair').open,null,{timeout:3500});
     check(await phone.evaluate(()=>!isDirty()&&parse(saved).DEADZONE==='12'),'re-pair refreshes a clean editor and revision');
+    check(await phone.evaluate(async()=>{
+      const original=window.fetch;
+      let release,held,first=true;
+      const gate=new Promise(r=>release=r),ready=new Promise(r=>held=r);
+      window.fetch=async(path,opt={})=>{
+        const res=await original(path,opt);
+        if(first&&path.startsWith('/api/profile?')&&opt.method!=='POST'){
+          first=false;held();await gate;
+        }
+        return res;
+      };
+      setSl('DEADZONE',26);
+      const pending=rejoinEditor();await ready;
+      const ok=await saveCurrent();release();await pending;window.fetch=original;
+      const retained=ok&&cur.DEADZONE==='26'&&parse(saved).DEADZONE==='26'&&!isDirty()&&$('#conflict').hidden;
+      setSl('DEADZONE',12);return retained&&await saveCurrent();
+    }),'stale rejoin cannot roll back a confirmed save or its revision');
     await phone.evaluate(()=>{cur.DEADZONE='26';render()});
     paired=false;await phone.locator('#phonePair[open]').waitFor();
     await page.request.post('http://127.0.0.1:8765/api/profile?id=default',{data:'DEADZONE=15\n'});
@@ -346,6 +393,21 @@ async (page) => {
     await phone.waitForFunction(()=>!$('#conflict').hidden,null,{timeout:3500});
     check(await phone.evaluate(()=>isDirty()&&cur.DEADZONE==='26'&&parse(saved).DEADZONE==='12'),
       'warm re-pair signals a changed revision and preserves the open draft');
+    await page.request.post('http://127.0.0.1:8765/api/profile?id=holiday',{data:'name=Holiday\n'});
+    const rev=await phone.evaluate(async()=>{await load('holiday',true);return editorRevision});
+    await page.request.post('http://127.0.0.1:8765/api/delete?id=holiday',{headers:{'X-Profile-Revision':rev}});
+    check(await phone.evaluate(async()=>{
+      await rejoinEditor();
+      const reported=$('#pstate').textContent.includes('Deleted')&&$('#loadError').hidden&&
+        !$('#conflict').hidden&&!$('#keepDraft').hidden&&$('#save').disabled&&$('#rename').disabled;
+      setSl('DEADZONE',31);
+      return reported&&!await saveCurrent()&&cur.DEADZONE==='31'&&isDirty()&&!profiles.some(p=>p.id===editing);
+    }),'phone deletion shows export and blocks writes against a vanished profile');
+    await phone.locator('#reloadSaved').click();
+    await phone.locator('#guardCancel').click();
+    check(await phone.evaluate(()=>editing==='holiday'&&cur.DEADZONE==='31'),'cancel keeps the deleted phone draft');
+    await phone.locator('#reloadSaved').click();await phone.locator('#guardDiscard').click();
+    await phone.waitForFunction(()=>editing==='default'&&!$('#save').disabled);
     await page.locator('#phoneOpen').click();
     await page.waitForFunction(()=>document.querySelector('#phoneNote').textContent==='Phone connected');
     await page.locator('#phoneStop').click();
@@ -450,8 +512,15 @@ async (page) => {
   await page.evaluate(()=>{cur.DEADZONE='17';render();return saveCurrent()});
   auditCheck(await page.evaluate(()=>!$('#conflict').hidden&&isDirty()&&cur.DEADZONE==='17'),'concurrent overwrite during readback preserves the draft');
   await page.unroute('**/api/profile?id=default');
-  const stale=page.waitForResponse(r=>r.url()===defaultPath&&r.status()===409);
-  await page.evaluate(()=>saveCurrent());await stale;
+  const staleRevision=await page.evaluate(()=>editorRevision);
+  const retryRequests=[];
+  const captureRetry=r=>{if(r.url()===defaultPath)retryRequests.push(r.method())};
+  page.on('request',captureRetry);
+  const retried=await page.evaluate(()=>saveCurrent());
+  page.off('request',captureRetry);
+  auditCheck(!retried&&retryRequests.join()==='GET','unresolved conflict rechecks without another POST');
+  const stale=await page.request.post(defaultPath,{headers:{'X-Profile-Revision':staleRevision},data:'DEADZONE=17\n'});
+  auditCheck(stale.status()===409,'server rejects the stale write even if a client tries it');
   auditCheck((await (await page.request.get(defaultPath)).text()).includes('DEADZONE=24'),'stale retry cannot overwrite another editor');
   await page.evaluate(()=>load('default',true));
   await page.route('**/api/profiles?*',r=>r.fulfill({status:500,body:'unavailable'}));
@@ -1062,19 +1131,53 @@ async (page) => {
   check((await page.locator('#log').textContent()).includes('filtered log line'),'log viewer renders the sanitized tail');
   await page.unroute('**/api/log*');
 
-  let overrideQuery='';
+  let overrideQuery='',applied={active:'default',active_name:'Default',override:'default'};
+  await page.route('**/api/status',r=>r.fulfill({json:applied}));
   await page.route('**/api/override*',async route=>{overrideQuery=route.request().url();await route.fulfill({status:200,body:'ok'})});
   await page.evaluate(()=>{switchTab('remap')});
   await page.selectOption('#mode','default');
   await page.waitForFunction(()=>document.querySelector('#toast').textContent.includes('Locked'));
   check(overrideQuery.includes('/api/override?id=default'),'per-game profile lock uses the selected id');
-  await page.unroute('**/api/override*');
+  applied={active:'default',active_name:'Default',override:'PPSA00001',lock_fallback:1};
+  await page.waitForFunction(()=>!$('#mode').disabled);
+  await page.selectOption('#mode','PPSA00001');
+  await page.waitForFunction(()=>!$('#mode').disabled&&$('#nowBadge').textContent.includes('unavailable'));
+  check(await page.evaluate(()=>!$('#toast').textContent.startsWith('Locked to')&&$('#toast').textContent.includes('Default')),
+    'HTTP success cannot confirm a lock when fallback is active');
+  applied={active:'PPSA44444',active_name:'Racing',override:'PPSA44444'};
+  await page.waitForFunction(()=>$('#nowBadge').textContent==='Locked: Racing');
+  check(await page.evaluate(()=>$('#mode').selectedOptions[0].textContent.includes('Racing')&&
+    !$('#mode').selectedOptions[0].textContent.includes('Unavailable')),'fresh active status wins over a stale list');
+  await page.unroute('**/api/status');await page.unroute('**/api/override*');
   // Follow-up audit. Use real profile requests and control only response order.
   const duplicate = id=>page.evaluate(id=>{
     const names=[id,'Duplicate fixture'];window.prompt=()=>names.shift();
     return $('#dup').onclick();
   },id);
   await page.evaluate(()=>load('default',true));
+  for(const lost of [false,true]){
+    const id=lost?'raceLost':'raceNormal';
+    check(await page.evaluate(async({lost,id})=>{
+      const original=window.fetch,names=[id,'Copy'],url='/api/profile?id='+id;
+      let created=false,changed=false;
+      window.prompt=()=>names.shift();
+      window.fetch=async(path,opt={})=>{
+        if(path===url&&opt.method==='POST'){
+          const response=await original(path,opt);created=response.ok;
+          if(lost)throw new DOMException('timeout','AbortError');
+          return response;
+        }
+        if(created&&!changed&&path.startsWith('/api/profiles?')){
+          const rev=(await original(url)).headers.get('X-Profile-Revision');
+          changed=(await original(url,{method:'POST',headers:{'X-Profile-Revision':rev},body:'DEADZONE=16\n'})).ok;
+        }
+        return original(path,opt);
+      };
+      setSl('DEADZONE',31);await $('#dup').onclick();window.fetch=original;
+      return changed&&editing==='default'&&cur.DEADZONE==='31'&&isDirty()&&$('#toast').textContent.includes('changed');
+    },{lost,id}),'copy replacement retains the original draft, lost reply '+lost);
+    await page.evaluate(()=>load('default',true));
+  }
   const pendingCopy=await gateProfile('lateCopy','POST');
   const copyResult=duplicate('lateCopy');
   await pendingCopy.started;
