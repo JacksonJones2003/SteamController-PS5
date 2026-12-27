@@ -32,9 +32,10 @@ int gc_game_name(const char *id, char *out, size_t outsz) {
 }
 
 void sc2_profile_test_poll(void);
-static int running_app;
+static int running_app, title_error;
 int sceLncUtilGetAppIdOfRunningBigApp(void) { return running_app; }
 int sceLncUtilGetAppTitleId(uint32_t app_id, char *title_id) {
+    if (title_error) return -1;
     snprintf(title_id, 32, "PPSA%05u", app_id);
     return 0;
 }
@@ -154,6 +155,15 @@ int main(void) {
     sc2_bind_eval(&bs,&active,first,0,0,0,70);
     sc2_bind_eval(&bs,&active,first,1u<<IN_A,0,0,80);
     CHECK(sc2_bind_eval(&bs,&active,first,0,0,0,90)==SCE_PAD_BUTTON_CIRCLE);
+    /* One failed ID lookup for the same app is not a game boundary. */
+    title_error=1;
+    sc2_profile_test_poll();
+    sc2_active_get_versioned(&active,&after);
+    CHECK(after==first);
+    title_error=0;
+    sc2_profile_test_poll();
+    sc2_active_get_versioned(&active,&after);
+    CHECK(after==first && sc2_bind_eval(&bs,&active,after,0,0,0,95)==latched);
     running_app=0;
     sc2_profile_test_poll();
     running_app=2;
@@ -162,6 +172,19 @@ int main(void) {
     CHECK(first!=after);
     CHECK(sc2_bind_eval(&bs,&active,after,0,0,0,100)==0 && bs.neutral_report);
     CHECK(sc2_bind_eval(&bs,&active,after,0,0,0,110)==0);
+    first=after;
+    title_error=1;
+    sc2_profile_test_poll();
+    sc2_profile_test_poll();
+    sc2_active_get_versioned(&active,&after);
+    CHECK(first!=after); /* no indefinite stale title */
+    title_error=0;
+    sc2_profile_test_poll();
+    sc2_active_get_versioned(&active,&first);
+    running_app=3; title_error=1;
+    sc2_profile_test_poll();
+    sc2_active_get_versioned(&active,&after);
+    CHECK(first!=after); /* app change is conclusive even without its ID */
     printf("Steam profile selection concurrency: %d checks passed\n", checks);
     return 0;
 }

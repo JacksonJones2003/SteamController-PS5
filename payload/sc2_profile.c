@@ -689,14 +689,17 @@ void sc2_profile_test_before_commit(const char *id, uint32_t generation);
 #define PROFILE_TEST_BEFORE_COMMIT(id, generation) ((void)0)
 #endif
 
-static void current_title(char *out) {
+/* A positive result identifies the running app even if its title lookup
+ * failed. An empty title with no running app is an immediate boundary. */
+static int current_title(char *out) {
     out[0] = 0;
     int app = sceLncUtilGetAppIdOfRunningBigApp();
-    if (app <= 0 || app == -1) return;
+    if (app <= 0) return 0;
     char tid[32]; memset(tid, 0, sizeof(tid));
-    if (sceLncUtilGetAppTitleId((uint32_t)app, tid) != 0) return;
+    if (sceLncUtilGetAppTitleId((uint32_t)app, tid) != 0) return app;
     tid[sizeof(tid)-1] = 0;
     if (sc2_store_valid_id(tid)) strcpy(out, tid);
+    return app;
 }
 
 /* Find the saved profile for a title: exact id, case-insensitive, or same
@@ -873,8 +876,14 @@ void sc2_select_status(char *title, char *active, char *ovr) {
 
 static void poll_title(void) {
     char t[SC2_ID_MAX + 1];
-    current_title(t);
+    static int previous_app, missed;
+    int app = current_title(t);
     pthread_mutex_lock(&g_sel_lock);
+    /* Tolerate one missed lookup in the same process, never an exit,
+     * a new app or a second miss at the next two-second poll. */
+    missed = app && app == previous_app && !t[0] && g_title[0] && !missed;
+    previous_app = app;
+    if (missed) strcpy(t, g_title);
     int changed = strcmp(t, g_title) != 0;
     if (changed) {
         strcpy(g_title, t);
