@@ -1,5 +1,11 @@
 # Project memory — current continuation entry
 
+## 2026-12-27 — v1.6.11-experimental published
+
+GitHub published [v1.6.11-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.11-experimental) at 2026-12-27T12:26:01Z from `6a707e01cfbef0458643e4b9957604a2634a3965` through [DEV workflow 52107922124](https://github.com/MNeroba/SteamController-PS5/actions/runs/52107922124). The tag resolves to that commit. All seven downloads match their GitHub digests. The single ELF is 2,357,056 bytes with SHA-256 `3d3420dbc7ae6166d756f7d45295aef0ab3bee90c63647d11a19fd1bd0995448`. The checksum file, Payload Manager metadata, embedded version and source SHA match.
+
+F187–F196 are included. For the next source change, run `make -C tests clean test && make -C tests sanitize && python3 payload/gen_html.py && bash scripts/run_webui_browser.sh`. Keep physical console testing on hold.
+
 ## 2026-12-27 — F187–F196 local verification
 
 [Resolution matrix](../docs/development/RELEASE_AUDIT_1.6.10.md) · [Test record](TEST_LOG.md#fix-187-196). F187–F195 resolved locally. F196 limits the wait for timed notification dispatch to 200 ms. Code through e60da64. The published tag retains its original behavior. Prior open entries describe that tag. Next after any source change run `make -C tests clean test && make -C tests sanitize && python3 payload/gen_html.py && bash scripts/run_webui_browser.sh`. With SDK v0.43 and LLVM 18 configured, use `make -C payload clean all`. No version bump, push, release or hardware testing in this step.
