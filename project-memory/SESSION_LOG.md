@@ -1754,3 +1754,7 @@ Owner requested an experimental GitHub prerelease after CI. Include F177–F186,
 ## 2026-12-27 UTC — v1.6.10-experimental published
 
 GitHub published [v1.6.10-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.10-experimental) at 2026-12-27T11:48:05Z from `f35d54558bd93739a460431949f810d9e80325f4` through [DEV workflow 52103516697](https://github.com/MNeroba/SteamController-PS5/actions/runs/52103516697). The tag resolves to that commit. All seven downloads match their GitHub digests. The single ELF is 2,356,656 bytes with SHA-256 `2a5d6a9047d6335a25a6852b0cd37c31a76b5d28a6de3dbdf7f1b3fb9ac303c3`. The checksum file, Payload Manager metadata, embedded version and source SHA match. F177–F186 included. Physical testing NOT_RUN. Updated verified download links after publication.
+
+## 2026-12-27 — repeat audit of published 1.6.10
+
+Compared intact release tags in isolated copies and checked upstream source pins for LibrePadPS5, octet, SDL, TanStack Query and Vue Router. Recorded [F187–F196](../docs/development/RELEASE_AUDIT_1.6.10.md) and [host checks](TEST_LOG.md#recheck-1610). Documentation only. Next step if fixing is requested is to exercise rejoinEditor with a held GET across a successful save in tests/webui_remap_browser.js. PS5 testing remains on hold.

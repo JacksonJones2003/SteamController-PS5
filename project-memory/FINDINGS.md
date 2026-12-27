@@ -351,3 +351,12 @@ Resolved in d7930ab, d4963d7, e40904b and af3e487. [Resolution matrix](../docs/d
 ## 2026-12-27 — F177–F186 resolved locally
 
 [Resolutions](../docs/development/RELEASE_AUDIT_1.6.9.md) and [host verification](TEST_LOG.md#fix-177-186). F177–F185 closed in local source. F186 immediate first reprobe plus bounded 10/20/40 ms cooldown tested with simulated failures. The release tag retains the original behavior. Actual PS5 motor response, radio, controller and device browser tests NOT_RUN.
+
+## 2026-12-27 — 1.6.10 follow-up
+
+[Evidence and priority](../docs/development/RELEASE_AUDIT_1.6.10.md) · [Test log](TEST_LOG.md#recheck-1610). VERIFIED_CODE and VERIFIED_HOST_TEST on f35d545.
+
+- P1 F187 stale rejoin read rolls back a confirmed editor, F188 concurrent copy replacement discards local draft, F189 pre-service zero coalesced across Auto routes.
+- P2 F190 repeated Save loses uncertain snapshot, F191 remote deletion leaves Saved state on phone, F192 false lock confirmation, F193 active ID labelled unavailable after list drift, F194 section lost on live rotation or mid-scroll reload.
+- P3 F195 synchronous fallback log reports aggregate error against successful transfer.
+- Observation F196 bounded stop retries can consume a 120 ms notification. Hardware impact unknown.

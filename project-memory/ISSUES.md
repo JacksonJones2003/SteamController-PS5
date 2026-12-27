@@ -449,3 +449,7 @@ Resolved in d7930ab, d4963d7, e40904b and af3e487. [Resolution matrix](../docs/d
 ## 2026-12-27 — F177–F186 resolved locally
 
 [Resolutions](../docs/development/RELEASE_AUDIT_1.6.9.md) and [host verification](TEST_LOG.md#fix-177-186). F177–F185 closed in local source. F186 immediate first reprobe plus bounded 10/20/40 ms cooldown tested with simulated failures. The release tag retains the original behavior. Actual PS5 motor response, radio, controller and device browser tests NOT_RUN.
+
+## 2026-12-27 — 1.6.10 recheck
+
+Open F187–F195. [Scope and reproduction](../docs/development/RELEASE_AUDIT_1.6.10.md). Cover concurrent rejoin and duplication before accepting profile snapshots. Check zero priority when demand changes before service. Keep phone creation restrictions and stop priority. Evaluate F196 separately before changing timed effects. No console tests.
