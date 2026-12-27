@@ -349,8 +349,9 @@ int main(void) {
 
     sc2_status_set_haptics(1, -1);
     sc2_status_set_haptic_method(0);
-    sc2_status_haptic_result(1,0);
+    sc2_status_haptic_result(1,0,-1);
     assert(request("GET /api/status HTTP/1.1\r\nHost: localhost\r\n\r\n",out,sizeof(out))==200);
+    assert(strstr(out,"\"stop\":-1"));
     assert(strstr(out,"\"method\":0") && strstr(out,"\"via\":1"));
     haptic_enqueue_result = -1;
     assert(request("POST /api/haptic?kind=left HTTP/1.1\r\nHost: localhost\r\nOrigin: http://localhost\r\nContent-Length: 0\r\n\r\n",out,sizeof(out))==503);

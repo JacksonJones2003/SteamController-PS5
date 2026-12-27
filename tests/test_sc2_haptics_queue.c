@@ -84,7 +84,8 @@ int sc2_status_haptic_method(void) { return atomic_load(&fake_method); }
 void sc2_status_reset_haptic_method(void) { atomic_store(&fake_method, 0); }
 void sc2_status_haptic_queued(void) {}
 void sc2_status_haptic_dropped(void) {}
-void sc2_status_haptic_result(int via, int error) { (void)via; (void)error; }
+void sc2_status_haptic_stop_unconfirmed(void) {}
+void sc2_status_haptic_result(int via, int error, int stop) { (void)via; (void)error; (void)stop; }
 
 static void *run_service(void *opaque) {
     worker_t *worker = opaque;

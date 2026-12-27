@@ -80,10 +80,18 @@ void sc2_status_haptic_dropped(void) {
     pthread_mutex_unlock(&g_status_lock);
 }
 
-void sc2_status_haptic_result(int via, int error) {
+/* No transfer to count if the transport disappeared before teardown. */
+void sc2_status_haptic_stop_unconfirmed(void) {
+    pthread_mutex_lock(&g_status_lock);
+    g_status.haptic_last_stop = -1;
+    pthread_mutex_unlock(&g_status_lock);
+}
+
+void sc2_status_haptic_result(int via, int error, int stop) {
     pthread_mutex_lock(&g_status_lock);
     g_status.haptic_last_via = via;
     g_status.haptic_last_err = error;
+    if (stop) g_status.haptic_last_stop = stop;
     if (error == 0) g_status.haptic_sent++;
     else g_status.haptic_failed++;
     pthread_mutex_unlock(&g_status_lock);

@@ -539,9 +539,10 @@ static void dispatch(int fd, const webui_http_request_t *request_ptr, char *body
                   (unsigned)runtime.live_inputs, runtime.live_connected, sc2_menu_is_open(), runtime.haptic_available, sc2_pause_is_active());
         sb_printf(&sb, ",\"battery\":%d,\"charging\":%d",
                   runtime.battery_level, runtime.battery_state == SC2_BATT_CHARGING ? 1 : runtime.battery_state == SC2_BATT_FULL ? 2 : 0);
-        sb_printf(&sb, ",\"hap\":{\"q\":%u,\"sent\":%u,\"fail\":%u,\"drop\":%u,\"err\":%d,\"via\":%d,\"method\":%d,\"out\":%d}",
+        sb_printf(&sb, ",\"hap\":{\"q\":%u,\"sent\":%u,\"fail\":%u,\"drop\":%u,\"err\":%d,\"via\":%d,\"method\":%d,\"out\":%d,\"stop\":%d}",
                   runtime.haptic_queued, runtime.haptic_sent, runtime.haptic_failed, runtime.haptic_dropped,
-                  runtime.haptic_last_err, runtime.haptic_last_via, runtime.haptic_method, runtime.haptic_out_ep);
+                  runtime.haptic_last_err, runtime.haptic_last_via, runtime.haptic_method, runtime.haptic_out_ep,
+                  runtime.haptic_last_stop);
         sc2_gyro_status_t gs; sc2_gyro_status(&gs);
         sb_printf(&sb, ",\"gyro\":{\"wanted\":%d,\"imu\":%d,\"active\":%d,\"cal\":%d,\"grips\":%d,\"button\":%d,"
                   "\"yaw\":%.1f,\"pitch\":%.1f,\"roll\":%.1f}}",

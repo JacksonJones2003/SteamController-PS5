@@ -25,7 +25,7 @@ static void *writer(void *arg) {
         sc2_status_set_haptics(available, available ? 3 : -1);
         sc2_status_set_haptic_method(i % 5);
         sc2_status_haptic_queued();
-        sc2_status_haptic_result(i % 5, (i % 7) ? 0 : -1);
+        sc2_status_haptic_result(i % 5, (i % 7) ? 0 : -1, 0);
     }
     return NULL;
 }

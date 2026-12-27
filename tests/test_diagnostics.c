@@ -75,8 +75,10 @@ int main(void) {
     s.steam.haptic_last_via = 1;
     s.steam.haptic_dropped = 7;
     s.steam.haptic_last_err = -5;
+    s.steam.haptic_last_stop = -1;
     s.gyro_imu = 1;
     n = diagnostics_report(out, sizeof(out), &s);
+    assert(strstr(out,"last-stop=unconfirmed"));
     assert(strstr(out,"method=0") && strstr(out,"dropped=7") && strstr(out,"via=1"));
     assert(n > 0);
     assert(strstr(out,"WebUI storage stage: file-sync; errno=5"));

@@ -27,7 +27,8 @@ void ghostpad_status_log(const char *fmt, ...);
 #define QN 8
 #define AUTO_REPROBE_MS 200
 #define STOP_RETRY_MS 50
-#define STOP_MAX_FAILURES 3
+#define STOP_MAX_ROUNDS 3
+#define STOP_RETRY_WINDOW_MS 200
 #define ROUTE(via) (1u << (via))
 static pthread_mutex_t q_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t log_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -224,14 +225,17 @@ static void record_output(sc2_haptic_io_t *io, int via, int result) {
             if (via == 4) io->stop_routes &= ~ROUTE(1);
             io->stop_required = io->stop_routes != 0;
         } else {
-            ++io->stop_failures;
             io->retry_stop_at = now_ms() + STOP_RETRY_MS;
         }
-    } else if (io->motor && !result) {
-        io->stop_routes |= ROUTE(via);
+    } else if (io->motor) {
+        if (!result) io->stop_routes |= ROUTE(via);
+        /* A failed fallback cannot sustain the effect during backoff.
+         * Let the next live demand probe OUT. Never replay these bytes. */
+        else if (via == 2) io->probe_out_at = 0;
     }
     io->result = result;
-    sc2_status_haptic_result(via, result);
+    int stop = io->stopping ? (io->stop_required || result ? -1 : 1) : 0;
+    sc2_status_haptic_result(via, result, stop);
 }
 
 /* A method selected in the portal applies to new effects. Zero every
@@ -239,12 +243,15 @@ static void record_output(sc2_haptic_io_t *io, int via, int result) {
  * Finish synchronous reports before the shared OUT deadline. */
 static int output_method(sc2_haptic_io_t *io) {
     int selected = sc2_status_haptic_method();
-    if (io->stopping && io->stop_routes) {
+    if (io->stopping) {
         unsigned todo = io->stop_routes & ~io->attempted_routes;
-        if (!todo) {
+        if (!io->attempted_routes || !todo) {
+            if (!io->stop_rounds) io->retry_stop_until = now_ms() + STOP_RETRY_WINDOW_MS;
+            ++io->stop_rounds;
             io->attempted_routes = 0;
             todo = io->stop_routes;
         }
+        if (!todo) return selected;
         int via = (todo & ROUTE(2)) ? 2 : (todo & ROUTE(3)) ? 3 :
                   (todo & ROUTE(4)) ? 4 : 1;
         io->attempted_routes |= ROUTE(via);
@@ -351,6 +358,13 @@ static int finish_output(sc2_haptic_io_t *io, usb_resources_t *resources,
     return expired || via == 2;
 }
 
+/* A round covers every outstanding route. Limit the start of new rounds
+ * without truncating the current one or extending the shutdown budget. */
+static int stop_work_left(const sc2_haptic_io_t *io, int64_t now) {
+    return io->stop_required && ((io->stop_routes & ~io->attempted_routes) ||
+        (io->stop_rounds < STOP_MAX_ROUNDS && now < io->retry_stop_until));
+}
+
 void sc2_haptic_service(sc2_haptic_io_t *io, slot_registry_token_t owner,
                         usb_resources_t *resources,
                         const usb_session_ops_t *ops,
@@ -370,9 +384,8 @@ void sc2_haptic_service(sc2_haptic_io_t *io, slot_registry_token_t owner,
     uint16_t left = 0, right = 0;
     pthread_mutex_lock(&q_lock);
     if (!is_owner_locked(owner)) { pthread_mutex_unlock(&q_lock); return; }
-    if (!r_active && io->stop_required &&
-        ((io->stop_routes & ~io->attempted_routes) ||
-         (io->stop_failures < STOP_MAX_FAILURES && t >= io->retry_stop_at))) {
+    if (!r_active && stop_work_left(io, t) &&
+        ((io->stop_routes & ~io->attempted_routes) || t >= io->retry_stop_at)) {
         send = 1;
     } else if (r_active && t >= r_until) {
         r_active = 0;
@@ -388,7 +401,7 @@ void sc2_haptic_service(sc2_haptic_io_t *io, slot_registry_token_t owner,
         io->stopping = !left && !right;
         if (!io->stopping) {
             io->stop_required = 1;
-            io->stop_failures = io->attempted_routes = 0;
+            io->stop_rounds = io->attempted_routes = 0;
             io->retry_stop_at = 0;
         }
         io->pulse_turn = 1;
@@ -402,7 +415,10 @@ void sc2_haptic_service(sc2_haptic_io_t *io, slot_registry_token_t owner,
     }
     uint8_t n = 0;
     pthread_mutex_lock(&q_lock);
-    if (is_owner_locked(owner) && q_head != q_tail) {
+    /* Keep a pulse off OUT until every owed stop has had its turn,
+     * including the bounded wait between rounds. */
+    if (is_owner_locked(owner) && q_head != q_tail &&
+        (r_active ? now_ms() < r_until : !stop_work_left(io, now_ms()))) {
         memcpy(b, q[q_head].b, q[q_head].n); n = q[q_head].n;
         q_head = (q_head + 1) % QN;
         io->motor = io->stopping = io->pulse_turn = 0;
@@ -474,6 +490,7 @@ int sc2_haptic_session_release(sc2_haptic_io_t *io, slot_registry_token_t owner,
          * cancellation. Its buffer still belongs to session cleanup. */
         ok = !io->stop_required && !io->pending && !io->uncancelled;
     }
+    if (!ok && (stop || io->stop_required)) sc2_status_haptic_stop_unconfirmed();
     pthread_mutex_lock(&q_lock);
     q_closing = 0;
     pthread_mutex_unlock(&q_lock);

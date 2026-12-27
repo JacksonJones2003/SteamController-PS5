@@ -20,6 +20,7 @@ typedef struct {
     unsigned haptic_dropped;
     int haptic_last_err;
     int haptic_last_via;
+    int haptic_last_stop; /* 0 none, 1 all routes confirmed, -1 unconfirmed */
 } sc2_status_snapshot_t;
 
 enum {
@@ -43,5 +44,7 @@ int sc2_status_haptic_method(void);
 int sc2_status_haptics_available(void);
 void sc2_status_haptic_queued(void);
 void sc2_status_haptic_dropped(void);
-void sc2_status_haptic_result(int via, int error);
+void sc2_status_haptic_stop_unconfirmed(void);
+/* A zero stop argument preserves the aggregate from the last motor stop. */
+void sc2_status_haptic_result(int via, int error, int stop);
 void sc2_status_snapshot(sc2_status_snapshot_t *out);
