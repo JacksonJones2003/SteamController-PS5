@@ -347,7 +347,7 @@ dialog.profile-guard::backdrop{background:#0009}
 .phone-dialog .guard-actions{margin-top:14px}
 .phone-note{min-height:1.4em}
 .phone-client :is(#tabbtn-help,#tabbtn-games,#tab-help,#tab-games,#nowAction,#profileRecovery,#del,#dup,.use-profile){display:none !important}
-.phone-client .brand small{display:none}
+.phone-client .brand small,.phone-client #gyroMeter{display:none}
 </style>
 </head>
 <body>
@@ -388,6 +388,7 @@ dialog.profile-guard::backdrop{background:#0009}
       <label class="field use-profile"><span>Use</span><select id="mode" aria-label="Which profile the controller uses"></select></label>
       <div class="pacts">
         <span class="pstate" id="pstate" role="status">Loading…</span>
+        <button id="checkSave" hidden>Check save</button>
         <button id="rename" class="ghost" title="Rename this profile">Rename</button>
         <button id="dup" class="ghost" title="Create a new profile from this one">Duplicate</button>
         <button id="exp" class="ghost" title="Download this profile as a file">Export</button>
@@ -761,22 +762,28 @@ async function api(path,opt={}){
   if(!r.ok){const error=new Error(t);error.status=r.status;throw error}return t;
 }
 // Include body consumption in the deadline. Mutations are never replayed.
-async function timedApi(path,opt={},controller=new AbortController()){
+async function withDeadline(operation,controller=new AbortController()){
   const timeout=setTimeout(()=>controller.abort(),8000);
-  try{return await api(path,{...opt,signal:controller.signal})}
+  try{return await operation(controller.signal)}
   finally{clearTimeout(timeout)}
 }
-async function fetchProfile(path,opt={}){
-  const res=await authorizedFetch(path,opt),text=await res.text();
-  if(!res.ok)throw Object.assign(new Error(text),{status:res.status});
-  const profile=serverProfile(text),revision=res.headers.get("X-Profile-Revision");
-  if(!/^[a-f0-9]{16}$/.test(revision||""))throw new Error("Missing profile revision");
-  return {profile,revision,text};
+function timedApi(path,opt={},controller){
+  return withDeadline(signal=>api(path,{...opt,signal}),controller);
+}
+function fetchProfile(path,opt={}){
+  return withDeadline(async signal=>{
+    const res=await authorizedFetch(path,{...opt,signal}),text=await res.text();
+    if(!res.ok)throw Object.assign(new Error(text),{status:res.status});
+    const profile=serverProfile(text),revision=res.headers.get("X-Profile-Revision");
+    if(!/^[a-f0-9]{16}$/.test(revision||""))throw new Error("Missing profile revision");
+    return {profile,revision,text};
+  });
 }
 function isDirty(){return saveUnconfirmed||(saved!==""&&fmt(cur)!==saved)}
 function dirty(){const d=isDirty();const bar=$("#savebar");bar.classList.toggle("show",d);
   if(d)bar.removeAttribute("inert");else bar.setAttribute("inert","");
   bar.setAttribute("aria-hidden",d?"false":"true");$("#saveName").textContent=pname(editing);
+  $("#checkSave").hidden=!saveUnconfirmed;
   const deleted=editorRevision==="new";
   $("#del").disabled=deleted||editing==="default";
   $("#save").textContent=deleted?"Restore profile":"Save changes";
@@ -792,7 +799,7 @@ const sstore=(k,v)=>{try{sessionStorage.setItem(k,v)}catch(e){}}, srecall=k=>{tr
 
 /* Phone enrollment is separate from the console's loopback session. */
 const phoneClient=!["localhost","127.0.0.1"].includes(location.hostname);
-let phoneToken=phoneClient?srecall("pb.phone")||"":"",portalStarted=false;
+let phoneToken=phoneClient?srecall("pb.phone")||"":"";
 document.body.classList.toggle("phone-client",phoneClient);
 $("#phoneOpen").hidden=phoneClient;
 if(phoneClient)$("#sec-buttons small").textContent="Tap a button on the diagram or choose it from All button assignments.";
@@ -807,24 +814,41 @@ $("#phonePairForm").onsubmit=async event=>{
   event.preventDefault();
   if(!phoneClient)return;
   const input=$("#phonePin"),button=event.currentTarget.querySelector("button");
-  button.disabled=true;
+  if(button.disabled)return;
+  button.disabled=true;$("#phonePairNote").textContent="Connecting…";
   try{
-    const response=await fetch("/api/phone/pair",{method:"POST",body:input.value.replace(" ","")});
-    const token=await response.text();
-    if(!response.ok)throw new Error(token);
+    const token=await timedApi("/api/phone/pair",{method:"POST",body:input.value.replace(" ","")});
     if(!/^[a-f0-9]{64}$/.test(token))throw new Error("Invalid pairing response");
     phoneToken=token;sstore("pb.phone",token);input.value="";
     $("#phonePair").close();
-    if(!portalStarted)await startPortal();
-    else {clearTimeout(pollTimer);poll()}
-  }catch(error){$("#phonePairNote").textContent=error.message||"Could not connect. Check the PS5 address."}
+    // Expiry can interrupt startup before a single profile has loaded.
+    if(!saved)await startPortal();
+    else {clearTimeout(pollTimer);poll();if(!profiles.length)refreshList()}
+  }catch(error){$("#phonePairNote").textContent=error.name==="AbortError"?
+    "Connection timed out. Check the PS5 and request a new code if needed.":error.message||"Could not connect. Check the PS5 address."}
   finally{button.disabled=false}
 };
 
-let phoneInfo={},phoneBusy=false,phoneRevision=0;
-function paintPhone(info){
+let phoneInfo={},phoneBusy=false,phoneRevision=0,phoneRead=null,codeTimer=0;
+function hideCode(){
+  clearTimeout(codeTimer);
+  $("#phoneCodeRow").hidden=true;$("#phoneCode").textContent="";
+}
+function paintPhone(info,requestedAt){
   const previous=phoneInfo;
+  hideCode();
+  // A GET never contains the code. Keep only the locally issued generation,
+  // and never extend its lifetime based on a later or delayed status read.
+  const same=info.code_id===previous.code_id&&info.url===previous.url;
+  const deadline=requestedAt+info.code_ms;
+  info.expires=info.code?deadline:Math.min(deadline,previous.expires||0);
+  const remaining=info.expires-Date.now();
+  if(!info.enabled||info.paired||!(remaining>0))info.code="";
+  else if(!info.code&&same)info.code=previous.code;
   phoneInfo=info;
+  if(info.code)codeTimer=setTimeout(()=>{
+    info.code="";hideCode();$("#phoneNote").textContent="Code expired. Choose New code to connect a phone.";
+  },remaining);
   $("#phoneStart").textContent=info.enabled?"New code":"Enable phone access";
   $("#phoneStop").hidden=$("#phoneState").hidden=!info.enabled;
   $("#phoneCodeRow").hidden=!info.code||info.paired;
@@ -832,7 +856,7 @@ function paintPhone(info){
   $("#phoneCode").textContent=code.replace(/^([0-9]{4})([0-9]{4})$/,"$1 $2");
   $("#phoneAddress").value=info.url||"";
   $("#phoneNote").textContent=info.enabled?(info.paired?"Phone connected":info.code?
-    "Scan the QR or open the address, then enter the code within five minutes.":"Choose New code to connect a phone."):"Phone access is off.";
+    "Scan the QR or open the address and enter this one-time code.":"Choose New code to connect a phone."):"Phone access is off.";
   if(info.enabled&&info.url!==previous.url){
     const qr=qrcodegen.QrCode.encodeText(info.url,qrcodegen.QrCode.Ecc.MEDIUM),canvas=$("#phoneQr");
     canvas.width=canvas.height=qr.size+8;
@@ -841,23 +865,38 @@ function paintPhone(info){
     for(let y=0;y<qr.size;y++)for(let x=0;x<qr.size;x++)if(qr.getModule(x,y))draw.fillRect(x+4,y+4,1,1);
   }
 }
-async function refreshPhone(){
-  const revision=phoneRevision;
-  try{
-    const info=JSON.parse(await api("/api/phone"));
-    if(revision!==phoneRevision||!$("#phoneDialog").open)return;
-    if(info.enabled&&!info.paired&&info.url===phoneInfo.url)info.code=phoneInfo.code||"";
-    paintPhone(info);
-  }catch(error){if(revision===phoneRevision)$("#phoneNote").textContent=error.message||"Could not read phone access status."}
+function refreshPhone(){
+  if(phoneBusy)return;
+  if(phoneRead)return phoneRead;
+  const revision=phoneRevision,requestedAt=Date.now();
+  const read=timedApi("/api/phone",{cache:"no-store"}).then(text=>{
+    if(revision===phoneRevision&&$("#phoneDialog").open)paintPhone(JSON.parse(text),requestedAt);
+  }).catch(error=>{
+    if(revision!==phoneRevision)return;
+    hideCode();
+    $("#phoneNote").textContent=error.name==="AbortError"?"Phone status timed out. Reopen to retry.":"Phone status unavailable.";
+  }).finally(()=>{if(phoneRead===read)phoneRead=null});
+  phoneRead=read;return read;
 }
 async function changePhone(on){
   if(phoneBusy)return;
-  phoneBusy=true;++phoneRevision;$("#phoneStart").disabled=$("#phoneStop").disabled=true;
-  try{paintPhone(JSON.parse(await api("/api/phone?on="+(on?1:0),{method:"POST"})))}
-  catch(error){$("#phoneNote").textContent=error.message||"Could not change phone access."}
-  finally{phoneBusy=false;$("#phoneStart").disabled=$("#phoneStop").disabled=false}
+  const requestedAt=Date.now();
+  phoneBusy=true;++phoneRevision;phoneRead=null;hideCode();
+  $("#phoneStart").disabled=$("#phoneStop").disabled=true;
+  $("#phoneNote").textContent="Updating phone access…";
+  try{
+    const text=await timedApi("/api/phone?on="+(on?1:0),{method:"POST"});
+    paintPhone(JSON.parse(text),requestedAt);
+  }catch(error){
+    $("#phoneNote").textContent=error.name==="AbortError"?
+      "Request timed out. Checking phone access…":error.message||"Could not change phone access.";
+    if(!error.status){
+      toast("Phone access change not confirmed. Check the current status.");
+      phoneBusy=false;refreshPhone();
+    }
+  }finally{phoneBusy=false;$("#phoneStart").disabled=$("#phoneStop").disabled=false}
 }
-$("#phoneOpen").onclick=()=>{$("#phoneDialog").showModal();refreshPhone()};
+$("#phoneOpen").onclick=()=>{hideCode();$("#phoneDialog").showModal();refreshPhone()};
 $("#phoneStart").onclick=()=>changePhone(true);
 $("#phoneStop").onclick=()=>changePhone(false);
 $("#phoneAddress").onclick=event=>event.currentTarget.select();
@@ -1268,7 +1307,7 @@ async function refreshList(){
   let after="";
   try{
     do{
-      const {items,next}=JSON.parse(await api("/api/profiles?after="+encodeURIComponent(after)));
+      const {items,next}=JSON.parse(await timedApi("/api/profiles?after="+encodeURIComponent(after),{cache:"no-store"}));
       if(ticket!==listGeneration)return;
       if(!Array.isArray(items)||typeof next!=="string"||(next&&next<=after))throw new Error("Invalid profile list");
       loaded.push(...items);after=next;
@@ -1319,35 +1358,56 @@ $("#mode").onchange=async e=>{
   finally{modeBusy=false}
 };
 let saving=false;
-function saveCurrent(renameTo){
+// Compare the complete writable model if the server reply to POST was lost.
+// An unrelated revision must never become the base of an unsaved draft.
+function sameProfile(a,b){
+  const left=parse(profileWrite(a)),right=parse(profileWrite(b));
+  return Object.keys(left).length===Object.keys(right).length&&Object.keys(left).every(k=>left[k]===right[k]);
+}
+function saveCurrent(renameTo,checkOnly=false){
   if(savePromise)return savePromise;
   if(!saved){toast("Profile is still loading; nothing was saved");return false}
-  if(editorRevision==="new"&&!confirm(`Restore deleted profile "${editing}" from this local draft?`))return false;
+  if(!checkOnly&&editorRevision==="new"&&!confirm(`Restore deleted profile "${editing}" from this local draft?`))return false;
   if(renameTo!==undefined)cur.name=renameTo;
   const id=editing,ticket=editorGeneration;
-  saving=true;$("#save").disabled=$("#revert").disabled=true;
+  saving=true;$("#checkSave").disabled=$("#save").disabled=$("#revert").disabled=true;
   savePromise=Promise.resolve().then(async()=>{
     try{
       cur=validatedProfile(cur);const submitted=fmt(cur),path="/api/profile?id="+encodeURIComponent(id);
       saveUnconfirmed=true;dirty();
-      const written=await fetchProfile(path,{method:"POST",headers:{"X-Profile-Revision":editorRevision},body:profileWrite(cur)});
-      if(editing===id&&ticket===editorGeneration)editorRevision=written.revision;
+      const prior=editorRevision;
+      let written;
+      if(!checkOnly){
+        try{
+          written=await fetchProfile(path,{method:"POST",headers:{"X-Profile-Revision":prior},body:profileWrite(cur)});
+          if(editing===id&&ticket===editorGeneration)editorRevision=written.revision;
+        }catch(e){
+          if(e.name!=="AbortError")throw e;
+          toast("Save timed out. Checking the stored profile…");
+        }
+      }
       const read=await fetchProfile(path,{cache:"no-store"});
-      if(read.revision!==written.revision||read.text!==written.text)
+      const confirmed=written?read.revision===written.revision&&read.text===written.text:
+        sameProfile(read.profile,parse(submitted));
+      if(!confirmed){
+        if(!written&&read.revision===prior)throw new Error("Stored values differ. Your draft is still open.");
         throw Object.assign(new Error("Profile changed during save"),{status:409});
+      }
       const canonical=read.profile,applied=fmt(canonical);
       if(editing===id&&ticket===editorGeneration){
+        editorRevision=read.revision;
         if(fmt(cur)===submitted)cur=canonical;
         saved=applied;saveUnconfirmed=false;$("#conflict").hidden=true;render();
       }
       try{await refreshList()}catch(_){/* the save itself is already confirmed */}
       toast(editing===id&&isDirty()?"Saved earlier changes; newer edits are unsaved":"Saved and confirmed");
       return true;
-    }catch(e){if(editing===id&&ticket===editorGeneration){if([404,409].includes(e.status))$("#conflict").hidden=false;dirty();toast("Save not confirmed: "+e.message)}return false}
-    finally{saving=false;$("#save").disabled=$("#revert").disabled=false;savePromise=null}
+    }catch(e){if(editing===id&&ticket===editorGeneration){if([404,409].includes(e.status))$("#conflict").hidden=false;dirty();toast("Save not confirmed: "+(e.name==="AbortError"?"Read timed out. Use Check save.":e.message))}return false}
+    finally{saving=false;$("#checkSave").disabled=$("#save").disabled=$("#revert").disabled=false;savePromise=null}
   });
   return savePromise;
 }
+$("#checkSave").onclick=()=>saveCurrent(undefined,true);
 $("#save").onclick=()=>saveCurrent();
 $("#revert").onclick=async()=>{
   if(!saved||saving)return;
@@ -1532,18 +1592,21 @@ function paintLive(live){
   if(fresh){const i=BITS.findIndex((_,i)=>fresh&(1<<i));if(i>=0)showCaption(BITS[i])}
 }
 let lastConn="",pollTimer=0,pollDelay=300,polling=false,pauseBusy=false;
+function paintConnection(){
+  const ck=[status.connected,status.paused].join();
+  if(ck!==lastConn){lastConn=ck;
+    $("#dot").classList.toggle("on",!!status.connected&&!status.paused);
+    $("#dot").classList.toggle("paused",!!status.paused);
+    $("#conn").textContent=status.paused?"Paused · hold … 5 s to resume":status.connected?"Controller connected":"Controller not connected";
+    $("#pauseBtn").textContent=status.paused?"Resume now":"Pause now";$("#pauseBtn").className=status.paused?"primary":""}
+  paintBattery();
+}
 async function poll(){
   if(polling)return;
   if(document.hidden||(phoneClient&&!phoneToken)){pollTimer=0;return}
   try{
     polling=true;status=JSON.parse(await timedApi("/api/status",{cache:"no-store"}));
-    const ck=[status.connected,status.paused].join();
-    if(ck!==lastConn){lastConn=ck;
-      $("#dot").classList.toggle("on",!!status.connected&&!status.paused);
-      $("#dot").classList.toggle("paused",!!status.paused);
-      $("#conn").textContent=status.paused?"Paused · hold … 5 s to resume":status.connected?"Controller connected":"Controller not connected";
-      $("#pauseBtn").textContent=status.paused?"Resume now":"Pause now";$("#pauseBtn").className=status.paused?"primary":""}
-    paintBattery();
+    paintConnection();
     renderNow();paintLive(status.connected&&!status.paused?status.inputs>>>0:0);paintHap();paintGyro();
     if(!modeBusy&&$("#mode").value!==(status.override||""))$("#mode").value=status.override||"";
     pollDelay=300;
@@ -1843,14 +1906,21 @@ setInterval(()=>{if(!$("#tab-help").hidden)paintBridge()},1500);
 
 /* ── start ── */
 async function startPortal(){
-  portalStarted=true;
+  clearTimeout(pollTimer);
   const loc=parseHash(location.hash||recall("pb.loc")||"");
   if(loc.tab&&TABS.includes(loc.tab)){tab=loc.tab;if(loc.sec)sec[loc.tab]=loc.sec}
   try{status=JSON.parse(await timedApi("/api/status",{cache:"no-store"}))}catch(e){status={offline:true};$("#conn").textContent="Backend offline"}
+  if(phoneClient&&!phoneToken)return;
   const listed=await refreshList();
+  if(phoneClient&&!phoneToken)return;
   const startId=loc.prof&&profiles.some(p=>p.id===loc.prof)?loc.prof:status.active;
   editing=listed!==false&&profiles.some(p=>p.id===startId)?startId:"default";
   await load(editing,true,false);
+  if(phoneClient&&!phoneToken)return;
+  // Position the requested section only after the header and game card
+  // have their actual heights, even when reloading a paired phone tab.
+  if(!status.offline)paintConnection();
+  renderNow();measure();
   showTab(tab,false);
   if(!phoneClient)refreshGames().then(()=>{lastNow="";renderNow()});
   poll();
