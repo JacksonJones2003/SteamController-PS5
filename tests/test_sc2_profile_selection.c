@@ -36,7 +36,7 @@ static int running_app, title_error;
 int sceLncUtilGetAppIdOfRunningBigApp(void) { return running_app; }
 int sceLncUtilGetAppTitleId(uint32_t app_id, char *title_id) {
     if (title_error) return -1;
-    snprintf(title_id, 32, "PPSA%05u", app_id);
+    snprintf(title_id, 32, "PPSA%05u", app_id == 4 ? 1u : app_id);
     return 0;
 }
 
@@ -164,6 +164,18 @@ int main(void) {
     sc2_profile_test_poll();
     sc2_active_get_versioned(&active,&after);
     CHECK(after==first && sc2_bind_eval(&bs,&active,after,0,0,0,95)==latched);
+    /* A relaunch can replace the app between polls without changing the title. */
+    running_app=4;
+    sc2_profile_test_poll();
+    sc2_active_get_versioned(&active,&after);
+    CHECK(after!=first);
+    CHECK(sc2_bind_eval(&bs,&active,after,0,0,0,96)==0 && bs.neutral_report);
+    CHECK(sc2_bind_eval(&bs,&active,after,0,0,0,97)==0 && !bs.neutral_report);
+    first=after;
+    sc2_profile_test_poll();
+    sc2_select_reload();
+    sc2_active_get_versioned(&active,&after);
+    CHECK(first==after);
     running_app=0;
     sc2_profile_test_poll();
     running_app=2;

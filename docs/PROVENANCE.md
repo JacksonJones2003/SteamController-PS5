@@ -180,3 +180,12 @@ The README's `docs/images/remap/webui-main.png` and `docs/images/remap/phone-set
 | USB cancellation and WebUI polling | [LibrePadPS5 aab1a4e95fe8602f26573f25560ca9794f5b6dea, src/input/usb_device.c lines 243–317](https://github.com/arwebSE/LibrePadPS5/blob/aab1a4e95fe8602f26573f25560ca9794f5b6dea/src/input/usb_device.c#L243) and [web/src/lib/api.js lines 1–17](https://github.com/arwebSE/LibrePadPS5/blob/aab1a4e95fe8602f26573f25560ca9794f5b6dea/web/src/lib/api.js#L1), GPLv3 | Retain pending transfer ownership on timeout. Limit read lifetime with AbortController and timer cleanup. |
 
 Independent implementations in the existing modules. No copied upstream source or assets.
+
+## F158–F165 · 2026-12-27
+
+| Scope | GitHub revision and license | Mechanism studied |
+|---|---|---|
+| F158, F159, F164, F165 | [octet, main.c:263–275](https://github.com/sub0x00001/octet/blob/9ba8d57d42abb976e56f8bfa05108b0c6f8b25cf/src/main.c#L263), [usbpad.c:834–880](https://github.com/sub0x00001/octet/blob/9ba8d57d42abb976e56f8bfa05108b0c6f8b25cf/src/usbpad.c#L834), GPLv3 | Latest demand, bounded stop before close. Route tracking, aggregate outcome and retry rounds are local. |
+| F162, F163 | [LibrePadPS5, api.js:1–18](https://github.com/arwebSE/LibrePadPS5/blob/aab1a4e95fe8602f26573f25560ca9794f5b6dea/web/src/lib/api.js#L1), [useDashboard.js:40–50](https://github.com/arwebSE/LibrePadPS5/blob/aab1a4e95fe8602f26573f25560ca9794f5b6dea/web/src/composables/useDashboard.js#L40), GPLv3 | Request deadline through body consumption, one pending writer and fresh readback. |
+
+Design comparison only. Independent local implementations, including F160 and F161. No upstream code or assets imported.

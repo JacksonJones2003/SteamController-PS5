@@ -671,6 +671,7 @@ static int g_watch_thread_started;
 static char g_title_name[GC_GAME_NAME_MAX] = "";
 static char g_active_name[48] = "Default";
 static char g_title[SC2_ID_MAX + 1]    = "";
+static int g_app, g_applied_app; /* Confirmed title instances, under g_sel_lock. */
 static char g_applied_title[SC2_ID_MAX + 1];
 static char g_selected[SC2_ID_MAX + 1] = "";
 static char g_override[SC2_ID_MAX + 1] = "";
@@ -787,8 +788,8 @@ static void apply_selection(int force) {
     pthread_mutex_lock(&g_act_lock);
     size_t start = offsetof(sc2_profile_t, map);
     /* A concurrent reload can win the watcher race. Bind the boundary to
-     * the committed title rather than to the caller's reload reason. */
-    if (changed || strcmp(g_applied_title, title) || !g_active_init ||
+     * the committed app and title, including a relaunch between polls. */
+    if (changed || g_applied_app != g_app || strcmp(g_applied_title, title) || !g_active_init ||
         memcmp((const char *)&g_active + start, (const char *)&p + start,
                sizeof(p) - start) != 0) {
         if (++g_active_generation == 0) ++g_active_generation;
@@ -796,6 +797,7 @@ static void apply_selection(int force) {
     g_active = p;
     g_active_init = 1;
     pthread_mutex_unlock(&g_act_lock);
+    g_applied_app = g_app;
     strcpy(g_applied_title, title);
     strcpy(g_selected, want);
     snprintf(g_active_name, sizeof(g_active_name), "%s", p.name);
@@ -876,16 +878,17 @@ void sc2_select_status(char *title, char *active, char *ovr) {
 
 static void poll_title(void) {
     char t[SC2_ID_MAX + 1];
-    static int previous_app, missed;
+    static int missed;
     int app = current_title(t);
     pthread_mutex_lock(&g_sel_lock);
     /* Tolerate one missed lookup in the same process, never an exit,
      * a new app or a second miss at the next two-second poll. */
-    missed = app && app == previous_app && !t[0] && g_title[0] && !missed;
-    previous_app = app;
+    missed = app && app == g_app && !t[0] && g_title[0] && !missed;
     if (missed) strcpy(t, g_title);
-    int changed = strcmp(t, g_title) != 0;
+    int instance = t[0] ? app : 0;
+    int changed = instance != g_app || strcmp(t, g_title) != 0;
     if (changed) {
+        g_app = instance;
         strcpy(g_title, t);
         selection_changed_locked();
     }
