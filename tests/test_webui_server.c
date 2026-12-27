@@ -238,6 +238,7 @@ static void test_phone_access(void) {
     assert(phone_request(host,"GET","/api/diagnostics",NULL,token,"",out,sizeof(out))==403);
     assert(phone_request(host,"POST","/api/settings-tile",origin,token,SETTINGS_TILE_CONFIRM_GLOBAL,out,sizeof(out))==403);
     assert(phone_request(host,"POST","/api/pause?on=1",origin,token,"",out,sizeof(out))==403);
+    assert(phone_request(host,"POST","/api/recover-default",origin,token,"",out,sizeof(out))==403);
     assert(phone_request(host,"POST","/api/phone?on=0",origin,token,"",out,sizeof(out))==403);
     assert(phone_request(host,"POST","/api/profile?id=default",origin,NULL,"A=CROSS\n",out,sizeof(out))==401);
     assert(phone_request(host,"POST","/api/profile?id=default",NULL,token,"A=CROSS\n",out,sizeof(out))==403);
@@ -308,6 +309,10 @@ int main(void) {
     }
     assert(pthread_join(g_tile_thread,NULL)==0);g_tile_thread_started=0;
 
+    assert(request("POST /api/recover-default HTTP/1.1\r\nHost: localhost\r\nOrigin: http://localhost\r\nX-Profile-Revision: new\r\nContent-Length: 0\r\n\r\n",out,sizeof(out))==200);
+    assert(strstr(out,"Default created"));
+    assert(request("POST /api/recover-default HTTP/1.1\r\nHost: localhost\r\nOrigin: http://localhost\r\nContent-Length: 0\r\n\r\n",out,sizeof(out))==200);
+    assert(strstr(out,"Default backed up and reset"));
     int before_conflict=mutations;
     assert(request("POST /api/profile?id=default HTTP/1.1\r\nHost: localhost\r\nOrigin: http://localhost\r\nX-Profile-Revision: 0000000000000000\r\nContent-Type: text/plain;charset=UTF-8\r\nContent-Length: 7\r\n\r\nA=CROSS",out,sizeof(out))==409);
     assert(mutations==before_conflict);
@@ -459,4 +464,6 @@ int sc2_store_update_mode(const char *id, sc2_profile_update_fn fn, void *contex
  if(update_error){assert(mode==SC2_EXISTING);return update_error;}
  sc2_profile_t p; sc2_profile_default(&p); int r=fn(&p,context);if(r)return r; return sc2_store_save(id,&p);
 }
-int sc2_store_recover_default(void) { return -1; }
+int sc2_store_recover_default(int create_only) {
+    return create_only ? SC2_DEFAULT_CREATED : SC2_DEFAULT_RECOVERED;
+}

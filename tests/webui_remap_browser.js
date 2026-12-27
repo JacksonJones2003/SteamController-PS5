@@ -28,8 +28,8 @@ async (page) => {
     const consoleTab=await browser.newContext({viewport:{width:1280,height:720},reducedMotion:'reduce'});
     const tv=await consoleTab.newPage();
     tv.on('pageerror',error=>errors.push(error.message));
-    let unavailable=true,paused=false;
-    await tv.route('**/api/profile?id=default',r=>unavailable?r.fulfill({status:503,body:'offline'}):r.continue());
+    let unavailable=503,paused=false;
+    await tv.route('**/api/profile?id=default',r=>unavailable?r.fulfill({status:unavailable,body:'offline'}):r.continue());
     await tv.route('**/api/status',r=>r.fulfill({json:{connected:1,battery:98,paused:+paused,active:'default',
       title:'PPSA00001',active_name:'Default',override:'default'}}));
     await tv.goto(root+'#remap/profile=default/buttons');
@@ -39,10 +39,45 @@ async (page) => {
       return !sheetKey&&$('#steamStage').closest('[inert]')&&$('#n_DEADZONE').closest('[inert]')!==null&&
         !$('#retryLoad').closest('[inert]')&&!$('#prof').closest('[inert]');
     }),'unloaded profile blocks both diagrams and settings while keeping recovery available');
-    unavailable=false;await tv.locator('#retryLoad').click();
+    check(await tv.locator('#profileRecovery').isHidden(),'transport failure offers retry without resetting Default');
+    unavailable=404;
+    await tv.evaluate(()=>load('default',true));
+    check(await tv.evaluate(()=>!$('#profileRecovery').hidden&&$('#recoverDefault').textContent==='Create Default'&&
+      !/backup/i.test($('#profileRecovery').textContent)),'missing Default offers creation without suggesting a backup');
+    let creates=0;
+    await tv.route('**/api/recover-default',async route=>{
+      creates++;
+      check(route.request().headers()['x-profile-revision']==='new','creation requires a missing file');
+      if(creates===1)return route.fulfill({status:409,body:'Default changed. Retry loading.'});
+      unavailable=false;
+      await route.fulfill({status:200,body:'Default created'});
+    });
+    await tv.evaluate(async()=>{window.confirm=()=>false;await $('#recoverDefault').onclick()});
+    check(!creates,'canceling creation makes no request');
+    await tv.evaluate(async()=>{window.confirm=()=>true;await $('#recoverDefault').onclick()});
+    check(creates===1&&await tv.evaluate(()=>!$('#loadError').hidden&&!$('#recoverDefault').disabled),
+      'concurrent creation leaves Retry loading available');
+    await tv.locator('#recoverDefault').click();
     await tv.waitForFunction(()=>saved!==''&&$('#nowBadge').textContent.includes('Locked'));
     check(await tv.evaluate(()=>!$('#steamStage').closest('[inert]')&&!$('#nowSub').textContent.includes('automatically')),
       'successful first load unlocks editing and manual mode does not promise automatic switching');
+    check(creates===2&&await tv.evaluate(()=>$('#profileRecovery').hidden&&$('#toast').textContent==='Default created'),
+      'creation reads Default back and unlocks the editor');
+    await tv.unroute('**/api/recover-default');
+    check(await tv.evaluate(()=>{
+      const previous={...cur};
+      const change=(key,value)=>{
+        const n=$('#n_'+key);n.value=value;n.oninput();
+        const observer=new MutationObserver(()=>{});
+        observer.observe($('#save'),{childList:true});
+        n.onchange();
+        const quiet=!observer.takeRecords().length;observer.disconnect();
+        return [cur[key],n.value,quiet].join('/');
+      };
+      const ok=change('LONG_MS','427')==='450/450/true'&&change('GYRO_STEADINESS','1.25')==='13/1.3/true'&&
+        change('GYRO_STEADINESS','')==='13/1.3/true'&&change('LONG_MS','2100')==='2000/2000/false';
+      cur=previous;render();return ok;
+    }),'number blur preserves the Save target after rounding, scaling and clearing, and clamps out-of-range values');
     const visibleSection=(t,id)=>t.evaluate(id=>{
       const top=document.querySelector('#sec-'+id).getBoundingClientRect().top;
       return top>=document.querySelector('#tab-'+tab+' nav.sub').getBoundingClientRect().bottom-2&&top<innerHeight-24;
@@ -361,6 +396,10 @@ async (page) => {
     await phone.locator('#save').tap();
     await phone.waitForFunction(()=>!isDirty()&&cur.A==='CIRCLE');
     check(phoneWrites===1,'phone saves and reads back through the existing profile API with bearer');
+    await phone.locator('#n_DEADZONE').fill('21');
+    await phone.locator('#save').tap();
+    await phone.waitForFunction(()=>!isDirty()&&parse(saved).DEADZONE==='21');
+    check(phoneWrites===2,'first Save tap after numeric input sends exactly one POST and reads back the new value');
     paired=false;await phone.reload();
     await phone.locator('#phonePair[open]').waitFor();
     await phone.locator('#phonePin').fill(pin);await phone.locator('#phonePairForm button').tap();

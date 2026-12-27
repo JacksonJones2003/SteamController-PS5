@@ -558,27 +558,33 @@ int sc2_store_update_mode(const char *id, sc2_profile_update_fn update, void *co
     return result;
 }
 
-int sc2_store_recover_default(void) {
+int sc2_store_recover_default(int create_only) {
     pthread_mutex_lock(&g_store_lock);
     sc2_profile_t old, fresh;
-    int loaded=sc2_store_load("default",&old),result=-1;
-    if(loaded==0) result=1;
-    else if(loaded==SC2_STORE_INVALID || loaded==SC2_STORE_NOT_FOUND){
+    int loaded=sc2_store_load("default",&old),result=SC2_STORE_IO_ERROR;
+    if (loaded == 0 || (create_only && loaded == SC2_STORE_INVALID)) {
+        result = SC2_STORE_CONFLICT;
+    } else if (loaded == SC2_STORE_NOT_FOUND) {
+        sc2_profile_default(&fresh);
+        if (!store_save_locked("default",&fresh)) result = SC2_DEFAULT_CREATED;
+    } else if (loaded == SC2_STORE_INVALID) {
         int dir=profile_directory();
         if(dir>=0){
-            int backed_up=loaded==SC2_STORE_NOT_FOUND;
-            if(!backed_up){
-                int fd=private_regular_open(dir,"default.ini");
-                if(fd>=0){close(fd);
-                    for(unsigned i=0;i<16;++i){char backup[64];
-                        snprintf(backup,sizeof(backup),"default.ini.recovery.%u",i);
-                        if(linkat(dir,"default.ini",dir,backup,0)==0){backed_up=1;break;}
-                        if(errno!=EEXIST)break;
+            int fd=private_regular_open(dir,"default.ini");
+            if (fd >= 0) {
+                close(fd);
+                for (unsigned i=0; i<16; ++i) {
+                    char backup[64];
+                    snprintf(backup,sizeof(backup),"default.ini.recovery.%u",i);
+                    if (linkat(dir,"default.ini",dir,backup,0)==0) {
+                        sc2_profile_default(&fresh);
+                        if (!store_save_locked("default",&fresh)) result = SC2_DEFAULT_RECOVERED;
+                        break;
                     }
+                    if (errno!=EEXIST) break;
                 }
             }
             close(dir);
-            if(backed_up){sc2_profile_default(&fresh);result=store_save_locked("default",&fresh);}
         }
     }
     pthread_mutex_unlock(&g_store_lock);

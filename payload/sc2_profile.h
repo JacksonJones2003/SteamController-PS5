@@ -106,8 +106,10 @@ int sc2_store_update_mode(const char *id, sc2_profile_update_fn update, void *co
 int sc2_store_ids(void (*cb)(const char *, void *), void *context);
 int sc2_store_update(const char *id, sc2_profile_update_fn update, void *context);
 /* Explicit corrupt-default recovery preserves up to 16 exact backups. */
-/* 0 = recovered, 1 = already valid, -1 = backup/save failed. */
-int sc2_store_recover_default(void);
+/* Creation never replaces an existing file, even if unreadable. Errors
+ * return SC2_STORE_CONFLICT or SC2_STORE_IO_ERROR. */
+enum { SC2_DEFAULT_RECOVERED = 0, SC2_DEFAULT_CREATED = 1 };
+int sc2_store_recover_default(int create_only);
 int  sc2_store_delete(const char *id);
 /* Run the optional precondition under the writer lock immediately before unlink.
  * Return zero to allow deletion. The callback must not re-enter the store. */

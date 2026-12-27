@@ -383,7 +383,7 @@ dialog.profile-guard::backdrop{background:#0009}
     <div id="conflict" role="alert" class="card" hidden><span id="conflictNote">Profile changed or deleted elsewhere. Your draft is still here.</span>
       <span id="deletedNote" hidden>Profile deleted. Export this draft or open Default. Create the profile again on PS5 to edit it on your phone.</span>
       <button id="keepDraft">Export draft</button> <button id="reloadSaved">Reload saved version</button></div>
-    <div id="profileRecovery" class="card" hidden><b>Default profile cannot be read</b><p>Recover compiled defaults and preserve the damaged file as a backup. Other game profiles are kept.</p><button id="recoverDefault">Recover Default</button></div>
+    <div id="profileRecovery" class="card" hidden><b></b><p></p><button id="recoverDefault"></button></div>
 
     <div class="card pbar">
       <label class="field"><span>Editing</span><select id="prof" aria-label="Profile to edit"></select></label>
@@ -1168,13 +1168,21 @@ function buildSliders(){$$("[data-sl]").forEach(el=>{const k=el.dataset.sl,s=SL[
   const r=$("#r_"+k),n=$("#n_"+k);
   r.oninput=()=>setSl(k,+r.value,"r");
   n.oninput=()=>{const v=+n.value*sc;if(n.value!==""&&isFinite(v)&&v>=s.min&&v<=s.max)setSl(k,v,"n")};
-  n.onchange=()=>{let v=+n.value*sc;if(n.value===""||!isFinite(v))v=slVal(k);setSl(k,v)};
+  n.onchange=()=>{
+    const raw=+n.value*sc,current=slVal(k);
+    const v=n.value===""||!isFinite(raw)?current:sliderStep(k,raw);
+    // Rebuilding Save on blur can cancel the pending tap in mobile WebKit.
+    if(v!==current)setSl(k,v);
+    else if(n.value!==sliderText(k,v))n.value=sliderText(k,v);
+  };
   n.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();n.blur()}}})}
 function slVal(k){const s=SL[k],v=parseInt(cur[k]??s.def,10);return clamp(isFinite(v)?v:s.def,s.min,s.max)}
-function setSl(k,v,src){const s=SL[k],st=s.step||1;v=clamp(Math.round(v/st)*st,s.min,s.max);cur[k]=String(v);paintSl(k,src);if(s.after)s.after();dirty()}
-function paintSl(k,src){const s=SL[k],sc=s.scale||1,v=slVal(k),r=$("#r_"+k),n=$("#n_"+k),h=$("#h_"+k);
+function sliderStep(k,v){const s=SL[k],st=s.step||1;return clamp(Math.round(v/st)*st,s.min,s.max)}
+function sliderText(k,v){const sc=SL[k].scale||1;return sc>1?(v/sc).toFixed(1):String(v)}
+function setSl(k,v,src){const s=SL[k];cur[k]=String(sliderStep(k,v));paintSl(k,src);if(s.after)s.after();dirty()}
+function paintSl(k,src){const s=SL[k],v=slVal(k),r=$("#r_"+k),n=$("#n_"+k),h=$("#h_"+k);
   if(src!=="r")r.value=v;r.style.setProperty("--p",(v-s.min)/(s.max-s.min)*100+"%");
-  if(src!=="n")n.value=sc>1?(v/sc).toFixed(1):String(v);
+  if(src!=="n")n.value=sliderText(k,v);
   h.textContent=s.hint?s.hint(v):"";h.hidden=!h.textContent}
 
 /* ── options ── */
@@ -1407,17 +1415,31 @@ async function loadAuthorized(id,ticket,stamp,push=true,created=null){
     selectionCommitted();
     if(markPhoneDeletion(id,e))return false;
     $("#loadError").hidden=false;$("#retryLoad").onclick=()=>load(id);dirty();
-    if(id==="default"&&e.status===500)$("#profileRecovery").hidden=false;
+    const offer=!phoneClient&&id==="default"&&(e.status===404||e.status===500);
+    $("#profileRecovery").hidden=!offer;
+    if(offer){
+      const missing=e.status===404,button=$("#recoverDefault");
+      $("#profileRecovery b").textContent=missing?"Default profile is missing":"Default profile cannot be read";
+      $("#profileRecovery p").textContent=missing?"Create Default with the built-in settings. Other profiles are kept.":
+        "Recover built-in settings and preserve the damaged file as a backup. Other profiles are kept.";
+      button.dataset.mode=missing?"create":"recover";
+      button.textContent=missing?"Create Default":"Recover Default";
+    }
     toast("Profile load failed: "+e.message);
     return false;
   }
 }
 $("#recoverDefault").onclick=async()=>{
-  if(!confirm("Recover Default? The damaged file will be preserved. Unsaved edits will be discarded after successful recovery."))return;
+  const button=$("#recoverDefault"),create=button.dataset.mode==="create";
+  if(phoneClient||button.disabled)return;
+  const question=create?"Create Default with the built-in settings?":"Recover Default? The damaged file will be preserved.";
+  if(!confirm(question+" Unsaved edits will be discarded after success."))return;
   const ticket=++navigationGeneration,stamp=draftStamp();
+  button.disabled=true;
   try{
-    let confirmed=true;
-    try{await timedApi("/api/recover-default",{method:"POST"})}
+    let confirmed=true,message;
+    const headers=create?{"X-Profile-Revision":"new"}:{};
+    try{message=await timedApi("/api/recover-default",{method:"POST",headers})}
     catch(e){if(e.status)throw e;confirmed=false}
     await refreshList();
     if(!operationCurrent(ticket,stamp))return;
@@ -1431,9 +1453,9 @@ $("#recoverDefault").onclick=async()=>{
       return;
     }
     if(!await loadAuthorized("default",ticket,stamp))return;
-    toast(confirmed?"Default recovered; previous file retained in profiles/default.ini.recovery.*":
-      "Recovery reply lost. Check Default before continuing.");
-  }catch(e){toast("Recovery failed: "+e.message)}
+    toast(confirmed?message:"Reply lost. Check Default before continuing.");
+  }catch(e){if(operationCurrent(ticket,stamp))toast(e.message||"Could not load Default. Retry loading.")}
+  finally{button.disabled=false}
 };
 async function load(id,force=false,push=true){
   const ticket=++navigationGeneration;selectionCommitted();

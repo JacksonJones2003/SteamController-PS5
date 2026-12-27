@@ -623,10 +623,15 @@ static void dispatch(int fd, const webui_http_request_t *request_ptr, char *body
         return;
     }
     if (route.id == WEBUI_ROUTE_RECOVER_DEFAULT) {
-        int recovered = sc2_store_recover_default();
-        if (recovered == 1) { REPLY_TXT(fd,409,"Default profile is already valid"); return; }
-        if (recovered != 0) { REPLY_TXT(fd,500,"Default recovery failed"); return; }
-        sc2_select_reload();REPLY_TXT(fd,200,"Default backed up and reset");return;
+        int create_only = !strcmp(request.profile_revision, "new");
+        if (*request.profile_revision && !create_only) { REPLY_TXT(fd,400,"Invalid revision"); return; }
+        int recovered = sc2_store_recover_default(create_only);
+        if (recovered == SC2_STORE_CONFLICT) { REPLY_TXT(fd,409,"Default changed. Retry loading."); return; }
+        if (recovered < 0) { REPLY_TXT(fd,500,"Could not write Default. Check storage and retry."); return; }
+        sc2_select_reload();
+        if (recovered == SC2_DEFAULT_CREATED) REPLY_TXT(fd,200,"Default created");
+        else REPLY_TXT(fd,200,"Default backed up and reset");
+        return;
     }
     if (route.id == WEBUI_ROUTE_PROFILE) {
         if (get_id(&route, id) != 1) { REPLY_TXT(fd, 400, "bad id"); return; }

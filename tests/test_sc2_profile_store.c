@@ -6,6 +6,7 @@
 #include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -302,15 +303,21 @@ int main(void) {
     for (unsigned i=0;i<16;++i) { char backup[128];
         snprintf(backup,sizeof(backup),SC2_DIR "/default.ini.recovery.%u",i); unlink(backup);
     }
+    CHECK(sc2_store_recover_default(1) == SC2_DEFAULT_CREATED);
+    CHECK(sc2_store_load("default", &loaded) == 0 && !memcmp(&original,&loaded,sizeof(original)));
+    CHECK(access(SC2_DIR "/default.ini.recovery.0", F_OK) == -1 && errno == ENOENT);
+    CHECK(sc2_store_recover_default(1) == SC2_STORE_CONFLICT);
     file=fopen(SC2_DIR "/default.ini","w"); CHECK(file != NULL);
     CHECK(fputs("broken historical bytes\n",file) >= 0 && fclose(file) == 0);
     CHECK(sc2_store_update("default",update_button,(void*)(intptr_t)IN_A) == SC2_STORE_INVALID);
-    CHECK(sc2_store_recover_default() == 0);
+    CHECK(sc2_store_recover_default(1) == SC2_STORE_CONFLICT);
+    CHECK(access(SC2_DIR "/default.ini.recovery.0", F_OK) == -1 && errno == ENOENT);
+    CHECK(sc2_store_recover_default(0) == SC2_DEFAULT_RECOVERED);
     CHECK(sc2_store_load("default", &loaded) == 0 && !memcmp(&original,&loaded,sizeof(original)));
     file=fopen(SC2_DIR "/default.ini.recovery.0","r"); CHECK(file != NULL);
     CHECK(fgets(buf,sizeof(buf),file) && !strcmp(buf,"broken historical bytes\n"));
     CHECK(fclose(file) == 0);
-    CHECK(sc2_store_recover_default() != 0); /* Cannot silently reset a valid profile. */
+    CHECK(sc2_store_recover_default(0) == SC2_STORE_CONFLICT); /* Cannot silently reset a valid profile. */
     unlink(path);
     printf("Steam profile storage concurrency: %u checks passed\n", checks);
     return 0;
