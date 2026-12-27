@@ -2,6 +2,24 @@
 
 DEV entries describe software and build verification. They do not establish physical PS5 compatibility. The dev.1–dev.9 and v1.0.0-experimental.1/.2 GitHub releases and tags were removed during the 1.0.0 Experimental consolidation; the entries below remain historical records and their assets are archived outside the repository.
 
+## v1.6.10-experimental
+
+2026-12-27 · Experimental release following the v1.6.9 audit. Physical PS5 testing remains pending.
+
+### Bug Fixes
+
+- A new vibration request no longer lets a pulse overtake a pending stop on another USB channel.
+- Diagnostics now report a successful fallback transfer separately from an unconfirmed motor stop.
+- **Check save** verifies the values you sent and keeps later edits open. Imported numbers now follow the same limits as the controller profile, avoiding false conflicts after a lost reply.
+- Reconnecting a phone refreshes the saved profile if there are no edits. If another editor changed it, your draft stays open with a conflict warning.
+- Pause, profile locking, creation, copying, deletion and Default recovery now use an eight-second timeout per request. The editor checks the result without repeating the write and keeps your draft if recovery is uncertain.
+- When a locked profile is unreadable, the console shows the temporary fallback and keeps your original selection.
+- Reloading after phone rotation returns to the selected section. A quick manual scroll updates the highlighted section and address.
+
+### New Features / Improvements
+
+- Auto retries the first failed vibration fallback immediately on fresh input. If both USB channels keep failing, it delays further attempts by 10, 20 and then up to 40 ms. Stop commands bypass this delay.
+
 ## v1.6.9-experimental
 
 2026-12-27 · Experimental release following the v1.6.8 feedback and WebUI audits. Physical PS5 testing remains pending.
