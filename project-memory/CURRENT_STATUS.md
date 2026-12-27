@@ -2,6 +2,8 @@
 
 GitHub published [v1.7.0-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.7.0-experimental) at 2026-12-27T14:20:04Z from `7678bce27aff2a5578363fabeff05e49284c1631` through [DEV workflow 52121397801](https://github.com/MNeroba/SteamController-PS5/actions/runs/52121397801). The tag resolves to that commit. All seven downloads match their GitHub digests. The single ELF is 2,375,064 bytes with SHA-256 `61135711603ed1d1c70d7112dd5e5ac5fcb875062c82b7ef797c29e78141ea46`. The checksum file, Payload Manager metadata, embedded version and source SHA match.
 
+[Readiness on 13.60 and later](TEST_LOG.md#readiness-170). The seven mandatory hardware rows remain unverified. When the owner authorizes console work, start with [H-01](../docs/TEST_PLAN.md#hardware-test-ids) on the exact firmware before testing USB-C and Puck separately.
+
 F127–F217 are included. Before the next source change, run `git status -sb && git ls-remote --tags --refs origin`. For future verification use `make -C tests clean test && make -C tests sanitize && python3 payload/gen_html.py && bash scripts/run_webui_browser.sh`. Physical console testing remains on hold. Stable release remains blocked by hardware gates.
 
 After publication, the project retired the 17 earlier experimental tags. Earlier entries record their original names and checksums. Use the recorded source commit IDs for historical comparisons. The current download links point to v1.7.0-experimental.
