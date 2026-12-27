@@ -41,10 +41,12 @@ Stop the running payload and wait for its shutdown to finish. Verify and load th
 
 ## First launch — v1.6.11-experimental
 
-1. Load the verified ELF through an independently confirmed compatible payload loader.
-2. The payload tries to register **Steam Controller Settings** in the PS5 Media section in the background when the per-title installer is available. Registration is retried when the post-success marker or embedded assets are missing; a staged-but-unregistered directory is not treated as installed. Existing foreign or inaccessible paths are not overwritten. Watch for the console notification and check Media.
-3. Open the tile on the PS5. It opens `http://127.0.0.1:8090/` while the payload is running. No code or password is requested. By default the WebUI is reachable only from the console itself.
-4. Configure the controller; Save confirms the stored profile with a fresh readback. If the tile cannot be registered, use an existing PS5 browser/launcher to reach the loopback URL and choose **Settings & help → Create tile on PS5**. When the per-title API is missing, a second confirmation is required for the global installer, which may also register other staged applications. Do not repeatedly reload the payload while VDA ownership is unresolved.
+1. Load the verified ELF once. It creates its data directory and Default profile on first use. The WebUI, metadata and icon are embedded. You do not need to upload a separate folder or icon.
+2. Wait for **WebUI ready**, then connect the controller by USB-C or Puck. Look for **Media → Steam Controller Settings** (Russian title **Настройки Steam Controller**). Automatic registration depends on the per-title installer.
+3. Open the tile on the PS5. The local page needs no pairing code. Select **Default**, edit a setting, choose **Save changes** and wait for **Saved**.
+4. After a reboot, run the ELF again before opening the tile. The tile launches the local settings page. It cannot start the controller service.
+
+**If the tile is missing**, open `http://127.0.0.1:8090/` in an available browser on the PS5 itself while the ELF is running. You can use that page directly. To retry registration, select **Settings & help → PS5 tile → Create tile on PS5**. The optional global installer may register other staged apps and requires a separate confirmation. If the result is unclear, check Media before making another request. A console without a registered tile or an available browser has no supported way to display the phone code.
 
 The console listener keeps its IPv4 loopback binding and Host/Origin validation. Other processes with console loopback access can use the local WebUI. Tile registration and console browser behavior remain unverified on physical hardware.
 
@@ -52,8 +54,10 @@ The console listener keeps its IPv4 loopback binding and Host/Origin validation.
 
 1. Put the phone and PS5 on the same trusted home network. On the PS5 WebUI, open **On phone** in the header and select **Enable phone access**.
 2. Scan the QR code or enter the displayed `http://IP:port/` address. Enter the two groups of four digits on your phone within five minutes. You can enter or paste them with or without the space.
-3. Select an existing profile, edit your bindings, then choose **Save changes**. Saving reloads the active profile. The setup window can be closed on PS5 while the phone remains paired.
+3. Select **Default** or another existing profile and edit your bindings. After typing a number, finish editing with Done or Enter. Choose **Save changes** and wait for **Saved**. Saving reloads the active profile. The setup window can be closed on PS5 while the phone remains paired.
 4. Select **Turn off** on PS5 to revoke access. **New code** revokes the preceding session and starts a fresh one. Access also expires after one hour or when the payload stops.
+
+If the PS5 changes networks, choose **Turn off** and then **Enable phone access** to get the current address. **New code** alone keeps the existing address. Never enter the console’s 127.0.0.1 address on a phone.
 
 The listener binds a specific local IPv4 address. Phone peers must be on its local subnet. Enrollment is single-use and limited to five attempts. The phone credential is held in memory and scoped to the paired address. Phone access uses unencrypted HTTP, so enable it on a trusted home network. PS5 system controls, logs, diagnostics, profile creation and deletion remain available from the console. A physical PS5-to-phone session is still unverified.
 
@@ -79,7 +83,7 @@ For a test report, record the exact payload SHA, ELF checksum, SDK, measured con
 
 ## Media tile, diagnostics and pending registration
 
-The same ELF contains the icon and fixed Media/deeplink metadata. The first-run worker attempts registration automatically without touching a pre-existing title directory. A successful installer return is not proof that the tile appears or opens on a particular firmware. See [SETTINGS_TILE.md](SETTINGS_TILE.md) for errors and retry. The tile opens settings; it does not start the payload. Remove it using the normal console Delete action.
+The same ELF contains the icon and fixed Media/deeplink metadata. The first-run worker attempts registration automatically and only reuses existing files that pass the ownership and content checks. A successful installer return is not proof that the tile appears or opens on a particular firmware. See [SETTINGS_TILE.md](SETTINGS_TILE.md) for errors and retry. The tile opens settings; it does not start the payload. Remove it using the normal console Delete action.
 
 The Media tile is not required for diagnostics. While the payload is running, open an available browser on the PS5 itself (for example through the system's browser entry point) and enter `http://127.0.0.1:8090/`. From the WebUI, **Settings & help → Diagnostics → Show report** displays filtered application details. Choose **Download text file** to save a copy. **Troubleshooting log → Copy log** copies the sanitized application log. Review the report before sharing. Native PS5 browser/download behavior is unverified.
 

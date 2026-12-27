@@ -54,11 +54,14 @@ The host preview shows the current source. The four separate views highlight eve
 
 1. Download the current experimental ELF and its matching checksum. [ELF](https://github.com/MNeroba/SteamController-PS5/releases/download/dev/v1.6.11-experimental/SteamController-PS5-v1.6.11-experimental.elf) · [SHA-256 file](https://github.com/MNeroba/SteamController-PS5/releases/download/dev/v1.6.11-experimental/SteamController-PS5-v1.6.11-experimental.elf.sha256)
 2. Verify the checksum, keep your native DualSense handy, and load the ELF with your compatible development loader. [Loading guide](docs/development/LOADING.md)
-3. Connect your Steam Controller over USB-C or through the official Puck. When the per-title installer is available, the payload tries to add **Steam Controller Settings** to PS5 Media on first launch. If the tile is missing, open an available browser on the PS5 itself and enter `http://127.0.0.1:8090/`; the tile is not needed to reach diagnostics or retry setup. The global installer requires separate confirmation and may register other staged applications.
+3. Wait for the WebUI ready message and connect your Steam Controller over USB-C or through the official Puck. The ELF includes the interface and icon and creates the Default profile on first launch.
+4. Open **Media → Steam Controller Settings**. After a reboot, start the ELF again before opening the tile. The tile opens settings for a running payload.
+
+**No tile?** On the PS5 itself, open `http://127.0.0.1:8090/` in an available browser. You can use settings there or retry from **Settings & help → PS5 tile → Create tile on PS5**. Automatic registration requires the per-title installer. The optional global fallback requires separate confirmation and may register other staged applications.
 
 ### Edit from your phone
 
-With your PS5 and phone on the same trusted home network, open **On phone → Enable phone access** in the WebUI. Scan the QR code or enter the displayed IP address and port, then enter the two groups of four digits shown on the console. On your phone, select an existing profile and choose **Save changes**. The payload reloads the active profile without a restart.
+With your PS5 and phone on the same trusted home network, open **On phone → Enable phone access** in the WebUI. Scan the QR code or enter the displayed IP address and port, then enter the two groups of four digits shown on the console. On your phone, select **Default** or another existing profile. Finish any numeric input, choose **Save changes** and wait for **Saved**. The payload reloads the active profile without a restart.
 
 ![Phone setup popup with QR code, full IPv4 address and port, and a PIN in two groups of four](docs/images/remap/phone-setup.png)
 

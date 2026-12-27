@@ -1,6 +1,8 @@
 # Documentation
 
-The [1.6.11 follow-up audit (Russian)](development/RELEASE_AUDIT_1.6.11.md) covers F197–F203, including three regressions since 1.6.10 and four issues reproduced on both tags.
+The [first-launch and phone audit (Russian)](development/FIRST_LAUNCH_AUDIT_1.6.11.md) covers the ELF contents, filesystem layout, Media registration, QR pairing and remaining F204–F207. The [loading guide](development/LOADING.md) includes first launch and restart steps.
+
+The [1.6.11 follow-up audit (Russian)](development/RELEASE_AUDIT_1.6.11.md) covers F197–F203 and their local fixes. The published ELF still contains the original behavior.
 
 The [v1.6.11-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.11-experimental) prerelease includes the fixes and timing changes from the [1.6.10 follow-up audit (Russian)](development/RELEASE_AUDIT_1.6.10.md) covering F187–F196. See the [changelog](../CHANGELOG.md) for user-facing changes and [release evidence](development/DEV_RELEASE.md) for verified downloads. Physical PS5 behavior remains unverified.
 

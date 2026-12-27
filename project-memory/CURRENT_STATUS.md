@@ -1,6 +1,6 @@
 # Current — published v1.6.11-experimental (2026-12-27)
 
-[1.6.11 follow-up audit (Russian)](../docs/development/RELEASE_AUDIT_1.6.11.md) · [test record](TEST_LOG.md#recheck-1611). F197–F203 are open. Start with a failing Restore retry in tests for `payload/web/index.html` and the 199 → 203 ms route change in `tests/test_usb_helpers.c`. No console testing.
+[F197–F203 fixed locally](../docs/development/RELEASE_AUDIT_1.6.11.md) through d45cec69b36a74ae55db3f0af2006b56bd57ce06. The GitHub prerelease still points to 6a707e0. [First-launch audit](../docs/development/FIRST_LAUNCH_AUDIT_1.6.11.md) found open F204–F207. [Evidence](TEST_LOG.md#first-launch-1611). Start with a failing browser test for a 404 on Default in payload/web/index.html loadAuthorized. Replay the missing Default case with first-launch/check-missing.sh from the local evidence bundle after building its lost.sh fixture. Keep PS5 and physical phone tests on hold.
 
 GitHub published [v1.6.11-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.11-experimental) at 2026-12-27T12:26:01Z from `6a707e01cfbef0458643e4b9957604a2634a3965` through [DEV workflow 52107922124](https://github.com/MNeroba/SteamController-PS5/actions/runs/52107922124). The tag resolves to that commit. All seven downloads match their GitHub digests. The single ELF is 2,357,056 bytes with SHA-256 `3d3420dbc7ae6166d756f7d45295aef0ab3bee90c63647d11a19fd1bd0995448`. The checksum file, Payload Manager metadata, embedded version and source SHA match.
 

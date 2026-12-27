@@ -223,3 +223,9 @@ Independent implementations. No third-party code or dependencies added.
 | F194 | [Vue Router router.ts 1119–1133](https://github.com/vuejs/router/blob/4a7a9514aee5783920f284739514ed081a1537d2/packages/router/src/router.ts#L1119-L1133) | Resolve the target after layout and check that navigation still matches. |
 
 Independent local implementations. No external code, assets or dependencies incorporated.
+
+## 2026-12-27 — profile, haptics and first launch checks
+
+VERIFIED_CODE. The [F197–F203 comparison](development/RELEASE_AUDIT_1.6.11.md#сравнение-с-другими-проектами-на-github) records the exact GitHub revisions and line numbers. SWR informed discarding overlapping reads and revalidating. LibrePadPS5 informed status refresh. H2O informed separating storage failure from absence. React Router informed the precedence of a saved zero offset. PuckbridgePS5, octet and SDL informed the separation of sustained commands, stop delivery and timed effects. Local implementations use the existing profile store, HTTP handler, browser state and reader queue.
+
+The [first-launch comparison](development/FIRST_LAUNCH_AUDIT_1.6.11.md#сравнение-с-приложениями-других-авторов) records the Payload Manager, websrv, ftpsrv and PuckbridgePS5 asset and directory examples. No external code, assets or runtime dependencies incorporated. ZXing and Pillow were used only to read a QR code from a temporary host test.

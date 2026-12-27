@@ -461,3 +461,7 @@ F187–F195 closed locally. F196 dispatch and expiration policy tested with a si
 ## 2026-12-27 UTC — 1.6.11 follow-up
 
 Open [F197–F203](../docs/development/RELEASE_AUDIT_1.6.11.md). Prioritize Restore retry and the pending stop across a deferred route change. Preserve conditional creation and phone existing-only writes. Verify session freshness, transient storage failures, rotation at the page top, active labels and pause feedback. No changes to the hardware gate.
+
+## 2026-12-27 UTC — local fixes and first launch
+
+F197–F203 closed locally. Open [F204–F207](../docs/development/FIRST_LAUNCH_AUDIT_1.6.11.md). Start with missing Default on first launch, then one-tap numeric saves, bounded tile requests and the network change guidance. Track initial host connection timeouts separately until reproducible. Physical gates remain blocked.

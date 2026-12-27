@@ -378,3 +378,14 @@ VERIFIED_CODE and VERIFIED_HOST_TEST on [6a707e01cfbef0458643e4b9957604a2634a396
 | F201 | P2 | New | Rotation at scroll position zero hides the profile selector. |
 | F202 | P2 | Both | Renaming the active ID leaves the old name in the selector. |
 | F203 | P2 | Both | Remote rumble cleanup can cancel the pause notification. |
+
+## 2026-12-27 UTC — F197–F203 closed locally, first-launch follow-up
+
+F197–F203 resolved through d45cec69b36a74ae55db3f0af2006b56bd57ce06. [Fix evidence](TEST_LOG.md#fix-197-203). [First-launch evidence and line references](../docs/development/FIRST_LAUNCH_AUDIT_1.6.11.md) against [6a707e0](https://github.com/MNeroba/SteamController-PS5/tree/6a707e01cfbef0458643e4b9957604a2634a3965) and d45cec6. All four follow-up findings open, independent hardware verification NOT_RUN.
+
+| ID | Priority | Evidence | Impact |
+|---|---|---|---|
+| F204 | P1 | VERIFIED_HOST_TEST | Missing Default after bootstrap failure leaves recovery hidden despite a working recovery endpoint. |
+| F205 | P2 | VERIFIED_HOST_TEST | WebKit loses the first Save click when a numeric field loses focus. |
+| F206 | P2 | VERIFIED_HOST_TEST | A stalled manual tile request has no UI deadline. |
+| F207 | P2 | VERIFIED_CODE | New code retains the previous network binding until access is stopped. |

@@ -1,5 +1,9 @@
 # Project memory — current continuation entry
 
+## 2026-12-27 — local fixes and first launch
+
+[F197–F203 fixed locally](../docs/development/RELEASE_AUDIT_1.6.11.md) through d45cec69b36a74ae55db3f0af2006b56bd57ce06. The GitHub prerelease still points to 6a707e0. [First-launch audit](../docs/development/FIRST_LAUNCH_AUDIT_1.6.11.md) found open F204–F207. [Evidence](TEST_LOG.md#first-launch-1611). Start with a failing browser test for a 404 on Default in payload/web/index.html loadAuthorized. Replay the missing Default case with first-launch/check-missing.sh from the local evidence bundle after building its lost.sh fixture. Keep PS5 and physical phone tests on hold.
+
 ## 2026-12-27 — 1.6.11 follow-up audit
 
 [1.6.11 follow-up audit (Russian)](../docs/development/RELEASE_AUDIT_1.6.11.md) · [test record](TEST_LOG.md#recheck-1611). Open F197–F203. F197, F200 and F201 are new. Prioritize F197 and F198. Extract `output/playwright/recheck-1.6.11.zip` outside the worktree and run `bash /path/to/replay.sh` from the repository to compare both published tags. Add failing regressions to the mainline tests before fixes. Hardware testing remains on hold.

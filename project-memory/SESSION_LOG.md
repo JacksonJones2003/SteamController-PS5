@@ -1774,3 +1774,7 @@ GitHub published [v1.6.11-experimental](https://github.com/MNeroba/SteamControll
 ## 2026-12-27 UTC — repeat static audit of 1.6.11
 
 Compared published tags and replayed F187–F196 with additional timing and failure cases. [F197–F203](../docs/development/RELEASE_AUDIT_1.6.11.md) remain open. [Local host, browser and SDK evidence](TEST_LOG.md#recheck-1611). Next add failing tests for the lost Restore request in saveCurrent and deferred route selection in sc2_haptic_service. Documentation only. No push, publication or hardware testing.
+
+## 2026-12-27 UTC — local fixes and first launch
+
+Fixed F197–F203 in 1d09004, 6af2f8f and d45cec6. Compared pinned upstream mechanisms, checked both ELF packages and ran the host-only first-launch flow on both sources. [Report and remaining issues](../docs/development/FIRST_LAUNCH_AUDIT_1.6.11.md) · [Test record](TEST_LOG.md#first-launch-1611). Clarified Quick start and loading steps. No push, release, version change or PS5 use.
