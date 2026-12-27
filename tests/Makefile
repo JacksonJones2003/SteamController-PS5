@@ -6,7 +6,7 @@ SC2_SCAN_GC_SECTIONS := -Wl,-dead_strip
 else
 SC2_SCAN_GC_SECTIONS := -Wl,--gc-sections
 endif
-TESTS := $(BUILD)/test_sc2_link $(BUILD)/test_hid_report_full $(BUILD)/test_dev8_backend $(BUILD)/test_ps5_at_compat $(BUILD)/test_ps5_at_storage $(BUILD)/test_ps5_at_abi $(BUILD)/test_vda_registration $(BUILD)/test_vda_pending $(BUILD)/test_storage_diagnostics $(BUILD)/test_vda_result $(BUILD)/test_diagnostics $(BUILD)/test_usb_completion $(BUILD)/test_slot_recovery $(BUILD)/test_user_session $(BUILD)/test_settings_tile_ps5 $(BUILD)/test_settings_tile $(BUILD)/test_webui_server $(BUILD)/test_webui_http $(BUILD)/test_webui_peer_policy $(BUILD)/test_webui_route $(BUILD)/test_webui_json $(BUILD)/test_steam_usb $(BUILD)/test_steam_protocol $(BUILD)/test_steam_parser_fuzz $(BUILD)/test_sc2_usb_scan $(BUILD)/test_game_list_concurrency $(BUILD)/test_diag_once $(BUILD)/test_steam_legacy_session $(BUILD)/test_steam_mapping $(BUILD)/test_steam_motion $(BUILD)/test_steam_feedback $(BUILD)/test_sc2_profile $(BUILD)/test_sc2_profile_selection $(BUILD)/test_sc2_profile_store $(BUILD)/test_sc2_menu_storage $(BUILD)/test_sc2_binding $(BUILD)/test_sc2_control $(BUILD)/test_slot_registry $(BUILD)/test_slot_lifecycle $(BUILD)/test_usb_resources $(BUILD)/test_usb_session $(BUILD)/test_usb_helpers $(BUILD)/test_game_hook_safety $(BUILD)/test_ds_handoff $(BUILD)/test_sc2_status $(BUILD)/test_game_hooks $(BUILD)/test_sc2_gyro_state $(BUILD)/test_sc2_flick $(BUILD)/test_sc2_trigfx_state $(BUILD)/test_sc2_haptics_queue $(BUILD)/test_runtime_control $(BUILD)/test_runtime_instance $(BUILD)/test_runtime_startup $(BUILD)/test_runtime_remote_setting $(BUILD)/test_credential_guard $(BUILD)/test_runtime_policy
+TESTS := $(BUILD)/test_sc2_link $(BUILD)/test_hid_report_full $(BUILD)/test_dev8_backend $(BUILD)/test_ps5_at_compat $(BUILD)/test_ps5_at_storage $(BUILD)/test_ps5_at_abi $(BUILD)/test_vda_registration $(BUILD)/test_vda_pending $(BUILD)/test_storage_diagnostics $(BUILD)/test_vda_result $(BUILD)/test_diagnostics $(BUILD)/test_usb_completion $(BUILD)/test_slot_recovery $(BUILD)/test_user_session $(BUILD)/test_settings_tile_ps5 $(BUILD)/test_settings_tile $(BUILD)/test_webui_server $(BUILD)/test_webui_phone $(BUILD)/test_webui_http $(BUILD)/test_webui_peer_policy $(BUILD)/test_webui_route $(BUILD)/test_webui_json $(BUILD)/test_steam_usb $(BUILD)/test_steam_protocol $(BUILD)/test_steam_parser_fuzz $(BUILD)/test_sc2_usb_scan $(BUILD)/test_game_list_concurrency $(BUILD)/test_diag_once $(BUILD)/test_steam_legacy_session $(BUILD)/test_steam_mapping $(BUILD)/test_steam_motion $(BUILD)/test_steam_feedback $(BUILD)/test_sc2_profile $(BUILD)/test_sc2_profile_selection $(BUILD)/test_sc2_profile_store $(BUILD)/test_sc2_menu_storage $(BUILD)/test_sc2_binding $(BUILD)/test_sc2_control $(BUILD)/test_slot_registry $(BUILD)/test_slot_lifecycle $(BUILD)/test_usb_resources $(BUILD)/test_usb_session $(BUILD)/test_usb_helpers $(BUILD)/test_game_hook_safety $(BUILD)/test_ds_handoff $(BUILD)/test_sc2_status $(BUILD)/test_game_hooks $(BUILD)/test_sc2_gyro_state $(BUILD)/test_sc2_flick $(BUILD)/test_sc2_trigfx_state $(BUILD)/test_sc2_haptics_queue $(BUILD)/test_runtime_control $(BUILD)/test_runtime_instance $(BUILD)/test_runtime_startup $(BUILD)/test_runtime_remote_setting $(BUILD)/test_credential_guard $(BUILD)/test_runtime_policy
 
 .PHONY: all test sanitize clean browser-fixture
 
@@ -39,6 +39,7 @@ test: $(TESTS)
 	./$(BUILD)/test_settings_tile_ps5
 	./$(BUILD)/test_settings_tile
 	./$(BUILD)/test_webui_server
+	./$(BUILD)/test_webui_phone
 	./$(BUILD)/test_webui_http
 	./$(BUILD)/test_webui_peer_policy
 	./$(BUILD)/test_webui_route
@@ -97,6 +98,9 @@ sanitize:
 
 $(BUILD):
 	mkdir -p $@
+
+$(BUILD)/test_webui_phone: test_webui_phone.c ../payload/webui_phone.c ../payload/webui_phone.h ../payload/webui_auth.c ../payload/webui_peer_policy.c | $(BUILD)
+	$(CC) $(CFLAGS) -I../payload $(filter-out ../payload/webui_phone.c,$(filter %.c,$^)) -pthread -o $@
 
 $(BUILD)/test_webui_http: test_webui_http.c ../payload/webui_http.c ../payload/webui_auth.c ../payload/webui_html.h | $(BUILD)
 	$(CC) $(CFLAGS) -I../payload $(filter %.c,$^) -pthread -o $@

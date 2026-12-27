@@ -22,7 +22,7 @@ static struct {
     int listener;
     uint64_t generation;
     uint64_t started;
-    unsigned code_id;
+    unsigned code_id, port;
     uint32_t address, mask, paired_peer;
     char host[22];
     char token[WEBUI_TOKEN_HEX_LENGTH + 1];
@@ -60,7 +60,7 @@ static int active_locked(uint64_t now) {
     return phone.listener >= 0;
 }
 
-static int bind_private(unsigned port, uint32_t *address, uint32_t *mask, char host[22]) {
+static int bind_private_locked(unsigned port, uint32_t *address, uint32_t *mask, char host[22]) {
     struct ifaddrs *interfaces = NULL;
     if (!port || port > 65535 || getifaddrs(&interfaces) != 0) return -1;
     int listener = -1;
@@ -73,20 +73,25 @@ static int bind_private(unsigned port, uint32_t *address, uint32_t *mask, char h
         if (!usable_subnet(ip->sin_addr.s_addr, net->sin_addr.s_addr)) continue;
         char literal[INET_ADDRSTRLEN];
         if (!inet_ntop(AF_INET, &ip->sin_addr, literal, sizeof(literal))) continue;
-        struct sockaddr_in bind_to = *ip;
-        bind_to.sin_port = htons((uint16_t)port);
-        int fd = socket(AF_INET, SOCK_STREAM, 0), one = 1;
-        if (fd < 0) continue;
-        if (fd < FD_SETSIZE && fcntl(fd, F_SETFL, O_NONBLOCK) == 0 &&
-            setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one)) == 0 &&
-            bind(fd, (struct sockaddr *)&bind_to, sizeof(bind_to)) == 0 && listen(fd, 4) == 0) {
+        if (phone.listener >= 0 && phone.address == ip->sin_addr.s_addr && phone.port == port) {
+            listener = phone.listener;
+        } else {
+            struct sockaddr_in bind_to = *ip;
+            bind_to.sin_port = htons((uint16_t)port);
+            int fd = socket(AF_INET, SOCK_STREAM, 0), one = 1;
+            if (fd < 0) continue;
+            if (fd >= FD_SETSIZE || fcntl(fd, F_SETFL, O_NONBLOCK) != 0 ||
+                setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one)) != 0 ||
+                bind(fd, (struct sockaddr *)&bind_to, sizeof(bind_to)) != 0 || listen(fd, 4) != 0) {
+                close(fd);
+                continue;
+            }
             listener = fd;
-            *address = ip->sin_addr.s_addr;
-            *mask = net->sin_addr.s_addr;
-            snprintf(host, 22, "%s:%u", literal, port);
-            break;
         }
-        close(fd);
+        *address = ip->sin_addr.s_addr;
+        *mask = net->sin_addr.s_addr;
+        snprintf(host, 22, "%s:%u", literal, port);
+        break;
     }
     freeifaddrs(interfaces);
     return listener;
@@ -94,13 +99,21 @@ static int bind_private(unsigned port, uint32_t *address, uint32_t *mask, char h
 
 int webui_phone_start(unsigned port, uint64_t now, char code[WEBUI_PAIR_CODE_LENGTH + 1],
                       unsigned *code_id) {
-    if (!code_id) return -1;
+    if (!code_id || !code) return -1;
     pthread_mutex_lock(&phone_lock);
+    if (!active_locked(now) && phone.listener >= 0) {
+        pthread_mutex_unlock(&phone_lock);
+        return -1; /* Stale clock sample. */
+    }
+    /* Every explicit request takes a fresh network snapshot, even if the
+     * listener can be reused. A failed refresh retires the old endpoint. */
+    int fd = bind_private_locked(port, &phone.address, &phone.mask, phone.host);
     int result = -1;
-    if (active_locked(now)) {
+    if (fd >= 0 && fd == phone.listener) {
         result = webui_pairing_refresh(&phone.pairing, now, code);
-    } else if (phone.listener < 0) {
-        int fd = bind_private(port, &phone.address, &phone.mask, phone.host);
+        if (result != 0) stop_locked();
+    } else {
+        stop_locked();
         if (fd >= 0) {
             result = webui_pairing_init(&phone.pairing, now, code);
             if (result == 0) {
@@ -110,6 +123,9 @@ int webui_phone_start(unsigned port, uint64_t now, char code[WEBUI_PAIR_CODE_LEN
         }
     }
     if (result == 0) {
+        /* Generation follows the socket duplicated by select(). Its peers
+         * are checked against the current mask and new credentials. */
+        phone.port = port;
         phone.started = now;
         *code_id = ++phone.code_id;
         phone.paired_peer = 0;

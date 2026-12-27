@@ -607,6 +607,7 @@ dialog.profile-guard::backdrop{background:#0009}
 <dialog class="profile-guard phone-dialog" id="phoneDialog" aria-labelledby="phoneHeading">
   <h3 id="phoneHeading">Open on phone</h3>
   <p>Connect your phone and PS5 to the same trusted home network. Existing profiles can be edited over local HTTP for one hour.</p>
+  <p>Changed networks? Choose New code and scan again. This disconnects the previous phone.</p>
   <div class="phone-details" id="phoneState" hidden>
     <canvas id="phoneQr" role="img" aria-label="QR code for the WebUI address"></canvas>
     <div>
@@ -769,8 +770,14 @@ async function api(path,opt={}){
 }
 // Include body consumption in the deadline. Mutations are never replayed.
 async function withDeadline(operation,controller=new AbortController()){
-  const timeout=setTimeout(()=>controller.abort(),8000);
-  try{return await operation(controller.signal)}
+  let timeout;
+  const deadline=new Promise((_,reject)=>{
+    timeout=setTimeout(()=>{
+      reject(new DOMException("Request timed out","AbortError"));
+      controller.abort();
+    },8000);
+  });
+  try{return await Promise.race([operation(controller.signal),deadline])}
   finally{clearTimeout(timeout)}
 }
 function timedApi(path,opt={},controller){
@@ -899,6 +906,7 @@ async function changePhone(on){
     const text=await timedApi("/api/phone?on="+(on?1:0),{method:"POST"});
     paintPhone(JSON.parse(text),requestedAt);
   }catch(error){
+    if(error.status===503)paintPhone({enabled:false},requestedAt);
     $("#phoneNote").textContent=error.name==="AbortError"?
       "Request timed out. Checking phone access…":error.message||"Could not change phone access.";
     if(!error.status){
@@ -2011,22 +2019,23 @@ $("#saveReport").onclick=()=>{
   finally{if(url)setTimeout(()=>URL.revokeObjectURL(url),1000)}
 };
 $("#tileInstall").onclick=async()=>{
-  if(!confirm("Create the Steam Controller Settings tile in PS5 Media? The payload must be running to open settings."))return;
+  if($("#tileInstall").disabled||!confirm("Create the Steam Controller Settings tile in PS5 Media? The payload must be running to open settings."))return;
   const button=$("#tileInstall");button.disabled=true;$("#tileStatus").textContent="Requesting tile registration…";
   try{
     let message;
-    try{message=await api("/api/settings-tile",{method:"POST",body:"INSTALL SCPS50001"})}
+    try{message=await timedApi("/api/settings-tile",{method:"POST",body:"INSTALL SCPS50001"})}
     catch(error){
       if(error.status!==409)throw error;
       if(!confirm("This console does not provide the per-title installer. Use the global PS5 installer? It may also register other applications staged in /user/app.")){
         $("#tileStatus").textContent="Global installation canceled.";
         return;
       }
-      message=await api("/api/settings-tile",{method:"POST",body:"INSTALL SCPS50001 ALLOW GLOBAL"});
+      message=await timedApi("/api/settings-tile",{method:"POST",body:"INSTALL SCPS50001 ALLOW GLOBAL"});
     }
     $("#tileStatus").textContent=message;
   }
-  catch(error){$("#tileStatus").textContent="Tile request failed: "+error.message}
+  catch(error){$("#tileStatus").textContent=error.status?"Tile request failed: "+error.message:
+    "Registration not confirmed. Check PS5 Media before retrying."}
   finally{button.disabled=false}
 };
 $("#logShow").onclick=async()=>{const p=$("#log");if(!p.hidden){p.hidden=true;$("#logShow").textContent="Show log";return}

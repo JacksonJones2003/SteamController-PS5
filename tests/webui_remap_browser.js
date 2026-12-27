@@ -232,6 +232,23 @@ async (page) => {
       const kept=cur.DEADZONE==='18'&&isDirty();
       await load('default',true,false);return kept;
     }),'unknown Default recovery outcome retains an existing draft');
+    for(const global of [false,true]){
+      check(await tv.evaluate(async global=>{
+        let calls=0,aborted=false;
+        window.fetch=(path,opt={})=>{
+          if(path!=='/api/settings-tile')return baseFetch(path,opt);
+          calls++;
+          if(global&&calls===1)return Promise.resolve(new Response('fallback',{status:409}));
+          opt.signal?.addEventListener('abort',()=>aborted=true);
+          return new Promise(()=>{});
+        };
+        try{
+          const button=$('#tileInstall');
+          await Promise.race([button.onclick(),new Promise(resolve=>setTimeout(resolve,1000))]);
+          return aborted&&!button.disabled&&calls===(global?2:1)&&$('#tileStatus').textContent.includes('Check PS5 Media');
+        }finally{window.fetch=baseFetch}
+      },global),'stalled tile request releases button without replay, global='+global);
+    }
     await tv.evaluate(()=>{
       window.stalls=[];
       window.fetch=(path,opt={})=>{
@@ -268,6 +285,19 @@ async (page) => {
   check(await page.locator('#phoneAddress').inputValue()===phoneUrl &&
     await page.locator('#phoneQr').evaluate(canvas=>canvas.width>25&&canvas.width===canvas.height),
     'console shows matching LAN address, offline QR canvas and pairing code');
+  check(await page.evaluate(async()=>{
+    const original=window.fetch,old=$('#phoneQr').toDataURL(),url='http://192.0.2.11:8765/';
+    try{
+      window.fetch=async()=>new Response(JSON.stringify({enabled:true,url,code:'12345678',code_ms:300000,code_id:27}));
+      await changePhone(true);
+      const updated=$('#phoneAddress').value===url&&$('#phoneQr').toDataURL()!==old;
+      window.fetch=async()=>new Response('Check network',{status:503});
+      await changePhone(true);
+      return updated&&$('#phoneState').hidden&&!$('#phoneAddress').value&&!$('#phoneCode').textContent&&
+        $('#phoneNote').textContent==='Check network';
+    }finally{window.fetch=original}
+  }),'New code redraws the QR for a new address and clears stale details on network failure');
+  await page.evaluate(()=>changePhone(true));
   await page.evaluate(async()=>{
     const now=Date.now;
     try{Date.now=()=>now()+301000;await refreshPhone()}finally{Date.now=now}
