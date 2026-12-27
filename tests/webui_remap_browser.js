@@ -872,6 +872,21 @@ async (page) => {
   check(slowGets===1&&await page.evaluate(()=>$('#ghOn').checked&&$('#ghStatus').textContent.includes('Classic')),'slow service GET is shared across polls and still paints');
   await page.unroute('**/api/gamehooks');
   {
+    async function cancelRename(tab){
+      let writes=0;
+      const count=req=>{if(req.method()==='POST'&&req.url().includes('/api/profile?'))writes++};
+      tab.on('request',count);
+      const intact=await tab.evaluate(async()=>{
+        const before=fmt(cur),dirtyBefore=isDirty(),prompt=window.prompt,confirm=window.confirm;
+        let asked=0;
+        window.prompt=()=>'Cancelled name';window.confirm=()=>{asked++;return false};
+        try{await $('#rename').onclick()}finally{window.prompt=prompt;window.confirm=confirm}
+        return asked===1&&fmt(cur)===before&&isDirty()===dirtyBefore&&
+          $('#savebar').classList.contains('show')===dirtyBefore;
+      });
+      tab.off('request',count);
+      return intact&&!writes;
+    }
     // An edit made after the delete request stays local until explicitly restored.
     await duplicate('restoreCopy');
     const heldDelete=await gateProfile('restoreCopy','DELETE');
@@ -884,6 +899,7 @@ async (page) => {
       return editing==='restoreCopy'&&$('#save').textContent==='Restore profile'&&
         $('#del').disabled&&!await saveCurrent()&&isDirty()&&cur.DEADZONE==='23';
     }),'declining restore leaves the newer local draft open');
+    check(await cancelRename(page),'cancelling rename preserves all newer unsaved edits after deletion');
     check(await page.evaluate(async()=>{
       window.confirm=()=>true;
       return await saveCurrent()&&!isDirty()&&!$('#del').disabled&&
@@ -912,6 +928,7 @@ async (page) => {
     await cold.evaluate(()=>{window.confirm=()=>true;return $('#del').onclick()});
     const deletedState=await cold.evaluate(()=>$('#del').disabled&&!$('#loadError').hidden&&
       $('#pstate').textContent.includes('Deleted')&&$('#toast').textContent!=='Deleted'&&!isDirty());
+    check(await cancelRename(cold),'cancelled rename of clean deleted profile leaves no hidden change or write');
     await cold.unroute('**/api/profile?id=default',failedList);
     await cold.evaluate(()=>$('#retryLoad').onclick());
     const retryOk=await cold.evaluate(()=>editing==='default'&&$('#pstate').textContent==='Saved'&&
@@ -932,6 +949,62 @@ async (page) => {
     check(consistent&&target&&recovered,'cold list failure, retry, save and recovery keep the selected ID');
     check(deletedState&&retryOk,'deleted profile is marked and cannot be deleted twice while Default is unavailable');
     check(resumedRead&&attempts>=2&&freshRead,'hung Game Hooks read expires and cannot overwrite its successor');
+  }
+  {
+    // Scale only request deadlines. Simulate a stalled response body as well as a stalled fetch.
+    const tab=await page.context().newPage();
+    tab.on('pageerror',error=>errors.push(error.message));
+    await tab.addInitScript(()=>{
+      const timer=window.setTimeout,original=window.fetch;
+      window.setTimeout=(fn,ms,...args)=>timer(fn,ms===8000?350:ms,...args);
+      window.step='start';window.writes=0;window.reads=0;window.aborts=0;
+      const stall=signal=>new Promise((resolve,reject)=>signal?.addEventListener('abort',()=>{
+        window.aborts++;reject(new DOMException('timeout','AbortError'));
+      },{once:true}));
+      window.fetch=async(path,opt={})=>{
+        if(path==='/api/status'){
+          if(window.step==='start'){window.step='live';return stall(opt.signal)}
+          if(window.step==='held')return {ok:true,status:200,text:()=>stall(opt.signal)};
+          return Response.json({active:'default',connected:1,paused:+(window.step==='resume')});
+        }
+        if(String(path).startsWith('/api/gamehooks')){
+          if(opt.method==='POST'){window.writes++;return stall(opt.signal)}
+          window.reads++;
+          if(window.step==='held')return new Response('offline',{status:503});
+          return Response.json({saved:0,policy:0,mode:2,vibration:+!window.writes});
+        }
+        return original(path,opt);
+      };
+    });
+    await tab.goto('http://127.0.0.1:8765/#remap/profile=default/buttons');
+    await tab.waitForFunction(()=>saved!==''&&!$('#pauseBtn').disabled,null,{timeout:3500});
+    check(await tab.evaluate(()=>window.aborts===1&&$('#conn').textContent==='Controller connected'),
+      'startup status timeout still permits profile load and recovery');
+    await tab.evaluate(async()=>{switchTab('help');await paintHooks()});
+    const locked=await tab.evaluate(async()=>{
+      window.step='held';window.confirm=()=>true;window.beforeReads=window.reads;
+      $('#ghVib').click();$('#ghOn').click();$('#ghRec').click();
+      return ['ghOn','ghIn','ghVib','ghAud','ghMode','ghRec'].every(id=>document.getElementById(id).disabled);
+    });
+    await tab.waitForFunction(()=>window.aborts===3&&window.reads>window.beforeReads&&status.offline,null,{timeout:3000});
+    check(locked&&await tab.evaluate(()=>window.writes===1&&$('#ghOn').disabled&&
+      $('#ghStatus').textContent.includes('not confirmed')),'one writer, unknown outcome and locked controls on failed readback');
+    check(await tab.evaluate(()=>$('#pauseBtn').disabled&&$('#conn').textContent==='Backend offline'),
+      'stalled status body disables stale Pause action');
+    await tab.evaluate(()=>{window.step='resume'});
+    await tab.waitForFunction(()=>!$('#ghOn').disabled&&!$('#pauseBtn').disabled,null,{timeout:3500});
+    check(await tab.evaluate(()=>!$('#ghVib').checked&&!$('#ghOn').checked&&window.writes===1&&
+      $('#pauseBtn').textContent==='Resume now'),'fresh reads reconcile saved state after timeout without replay');
+    check(await tab.evaluate(()=>{
+      status.hap={sent:1,fail:1,err:0,via:1,stop:-1};status.haptics=1;paintHap();
+      const mixed=$('#hapDiag').textContent;
+      status.haptics=0;paintHap();
+      const disconnected=$('#hapDiag').textContent;
+      status.hap.stop=1;paintHap();
+      return mixed.includes('USB transfer completed')&&mixed.includes('not confirmed')&&
+        disconnected.includes('not confirmed')&&$('#hapDiag').textContent.includes('all routes confirmed');
+    }),'last USB result and aggregate stop remain distinct after disconnect');
+    await tab.close();
   }
   check(errors.length===0, 'no JavaScript runtime errors');
   return {result:'PASS',checks:passed.length,passed,decoded,hardware:'NOT_RUN; loopback fixture only'};

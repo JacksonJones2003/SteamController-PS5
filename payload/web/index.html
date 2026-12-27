@@ -754,6 +754,12 @@ async function api(path,opt={}){
   const r=await authorizedFetch(path,opt),t=await r.text();
   if(!r.ok){const error=new Error(t);error.status=r.status;throw error}return t;
 }
+// Include body consumption in the deadline. Mutations are never replayed.
+async function timedApi(path,opt={},controller=new AbortController()){
+  const timeout=setTimeout(()=>controller.abort(),8000);
+  try{return await api(path,{...opt,signal:controller.signal})}
+  finally{clearTimeout(timeout)}
+}
 async function fetchProfile(path,opt={}){
   const res=await authorizedFetch(path,opt),text=await res.text();
   if(!res.ok)throw Object.assign(new Error(text),{status:res.status});
@@ -1288,10 +1294,11 @@ $("#mode").onchange=async e=>{
   finally{modeBusy=false}
 };
 let saving=false;
-function saveCurrent(){
+function saveCurrent(renameTo){
   if(savePromise)return savePromise;
   if(!saved){toast("Profile is still loading; nothing was saved");return false}
   if(editorRevision==="new"&&!confirm(`Restore deleted profile "${editing}" from this local draft?`))return false;
+  if(renameTo!==undefined)cur.name=renameTo;
   const id=editing,ticket=editorGeneration;
   saving=true;$("#save").disabled=$("#revert").disabled=true;
   savePromise=Promise.resolve().then(async()=>{
@@ -1335,8 +1342,8 @@ $("#rename").onclick=async()=>{
   const trimmed=name.trim();
   if(!trimmed){toast("Profile name cannot be empty");return}
   if(new TextEncoder().encode(trimmed).length>=48){toast("Profile name must fit in 47 UTF-8 bytes");return}
-  cur.name=trimmed;
-  if(await saveCurrent())toast("Profile renamed")
+  if(saving)return;
+  if(await saveCurrent(trimmed))toast("Profile renamed")
 };
 $("#dup").onclick=async()=>{
   if(!saved){toast("Profile is still loading");return}
@@ -1502,7 +1509,7 @@ async function poll(){
   if(polling)return;
   if(document.hidden||(phoneClient&&!phoneToken)){pollTimer=0;return}
   try{
-    polling=true;status=JSON.parse(await api("/api/status"));
+    polling=true;status=JSON.parse(await timedApi("/api/status",{cache:"no-store"}));
     const ck=[status.connected,status.paused].join();
     if(ck!==lastConn){lastConn=ck;
       $("#dot").classList.toggle("on",!!status.connected&&!status.paused);
@@ -1581,8 +1588,10 @@ function paintHap(){
     select.value=String(h.method);
   const via=["no output","interrupt OUT","output report","feature report","Puck broadcast"][h.via]||"unknown method";
   const result=h.sent||h.fail?(h.err?"error "+h.err:"USB transfer completed")+" via "+via:"no completed transfers";
-  const txt=!status.haptics?"Controller not connected to the payload.":
+  const transfer=!status.haptics?"Controller not connected to the payload.":
     `Pulses queued ${h.q||0}. USB reports sent ${h.sent||0}, failed ${h.fail||0}, dropped ${h.drop||0}. Last result · ${result}. OUT endpoint · ${h.out>=0?"0x"+h.out.toString(16).padStart(2,"0"):"not available"}.`;
+  const txt=transfer+(h.stop===-1?" Last motor stop · not confirmed on all routes.":
+    h.stop===1?" Last motor stop · all routes confirmed.":"");
   if(el.textContent!==txt)el.textContent=txt;
 }
 const APPLICATION_VERSION=/*__VERSION__*/"";
@@ -1646,29 +1655,34 @@ $("#logCopy").onclick=async()=>{
 
 /* ── in-game hooks ── */
 let hooksBusy=false,modeBusy=false,hooksGeneration=0,hooksRead=null;
+let hooksUnconfirmed=false;
+function lockHooks(locked){
+  for(const id of ["ghOn","ghIn","ghVib","ghAud","ghMode","ghRec"])$("#"+id).disabled=locked;
+}
+lockHooks(true);
 function paintHooks(){
   if(hooksBusy)return;
   // Share one bounded GET across timer ticks and tab changes.
   if(hooksRead?.ticket===hooksGeneration)return hooksRead.promise;
   const ticket=hooksGeneration;
   const controller=new AbortController();
-  const timeout=setTimeout(()=>controller.abort(),8000);
-  const promise=readHooks(ticket,controller.signal).finally(()=>{
-    clearTimeout(timeout);
+  const promise=readHooks(ticket,controller).finally(()=>{
     if(hooksRead?.ticket===ticket)hooksRead=null;
   });
   hooksRead={ticket,promise,controller};
   return promise;
 }
-async function readHooks(ticket,signal){
-  let v;try{v=JSON.parse(await api("/api/gamehooks",{signal,cache:"no-store"}))}catch(e){
-    if(ticket===hooksGeneration)$("#ghStatus").textContent=signal.aborted?
+async function readHooks(ticket,controller){
+  const {signal}=controller;
+  let v;try{v=JSON.parse(await timedApi("/api/gamehooks",{cache:"no-store"},controller))}catch(e){
+    if(ticket===hooksGeneration)$("#ghStatus").textContent=hooksUnconfirmed?
+      "Settings not confirmed. Checking saved state…":signal.aborted?
       "Status timed out. Settings may be out of date. Retrying…":"Game hooks status unavailable";
     return;
   }
   if(signal.aborted||ticket!==hooksGeneration||hooksBusy)return;
   $("#ghIn").checked=!!v.input;$("#ghVib").checked=!!v.vibration;$("#ghAud").checked=!!v.audio;
-  if(document.activeElement!==$("#ghMode"))$("#ghMode").value=String(v.mode);
+  if(hooksUnconfirmed||document.activeElement!==$("#ghMode"))$("#ghMode").value=String(v.mode);
   const who=v.mode===0?"Both controllers are active.":(v.owner?"Steam Controller in control.":"DualSense in control.");
   const g=games.find(g=>g.id===v.title),name=g?g.name:v.title;
   $("#ghOn").checked=v.saved===1||(v.saved!==0&&!!v.policy);
@@ -1682,26 +1696,33 @@ async function readHooks(ticket,signal){
     v.state===3?`Could not attach to ${name}. ${v.why||""}`:v.state===2?v.why||"Checking game connection…":
     !name?"Waiting for a game.":`Waiting for ${name}… ${v.why||""}`;
   $("#ghStatus").textContent=`Saved switch ${saved}. Service ${v.policy?"running":"stopped"}. ${route}. ${detail}`;
+  hooksUnconfirmed=false;lockHooks(false);
   return v;
 }
 async function setHooks(q){
-  if(hooksBusy)return false;
-  hooksBusy=true;++hooksGeneration;hooksRead?.controller.abort();
-  try{await api("/api/gamehooks?"+q,{method:"POST"})}
-  catch(e){toast(e.message||"Setting failed");return false}
+  if(hooksBusy||hooksUnconfirmed||$("#ghOn").disabled)return false;
+  hooksBusy=hooksUnconfirmed=true;lockHooks(true);
+  ++hooksGeneration;hooksRead?.controller.abort();
+  $("#ghStatus").textContent="Saving settings…";
+  let reply;
+  try{reply=await timedApi("/api/gamehooks?"+q,{method:"POST"})}
+  catch(e){toast(e.name==="AbortError"?"Request timed out. Settings not confirmed.":e.message||"Setting failed")}
   finally{hooksBusy=false}
-  return await paintHooks()||{};
+  // A timed-out POST may have committed. Unlock only on a fresh GET.
+  $("#ghStatus").textContent="Settings not confirmed. Checking saved state…";
+  const v=await paintHooks();
+  if(reply===undefined||!v)return false;
+  if(q.startsWith("hooks="))toast(reply);
+  return v;
 }
 $("#ghOn").onchange=async e=>{
   const on=e.target.checked;
   if(on&&!confirm("Enable experimental game hooks? This patches the running game's controller code so PS5 vibration and haptics reach the Steam Controller. Leave it off if a game becomes unstable.")){e.target.checked=false;return}
-  hooksBusy=true;++hooksGeneration;hooksRead?.controller.abort();
-  try{const message=await api("/api/gamehooks?hooks="+(on?1:0),{method:"POST"});toast(message);hooksBusy=false;await paintHooks()}
-  catch(error){toast(error.message||"Game-hook toggle failed");e.target.checked=!on;hooksBusy=false;await paintHooks()}
+  await setHooks("hooks="+(on?1:0));
 };
-$("#ghIn").onchange=async e=>{if(!await setHooks("input="+(e.target.checked?1:0)))e.target.checked=!e.target.checked};
-$("#ghVib").onchange=async e=>{if(!await setHooks("vibration="+(e.target.checked?1:0)))e.target.checked=!e.target.checked};
-$("#ghMode").onchange=async e=>{if(!await setHooks("mode="+e.target.value))await paintHooks()};
+$("#ghIn").onchange=e=>setHooks("input="+(e.target.checked?1:0));
+$("#ghVib").onchange=e=>setHooks("vibration="+(e.target.checked?1:0));
+$("#ghMode").onchange=e=>setHooks("mode="+e.target.value);
 $("#ghAud").onchange=async e=>{if(await setHooks("audio="+(e.target.checked?1:0)))toast("Restart the game for this to take effect")};
 $("#ghRec").onclick=async()=>{
   const v=await setHooks("input=0&vibration=1&audio=1&mode=2");
@@ -1797,7 +1818,7 @@ async function startPortal(){
   portalStarted=true;
   const loc=parseHash(location.hash||recall("pb.loc")||"");
   if(loc.tab&&TABS.includes(loc.tab)){tab=loc.tab;if(loc.sec)sec[loc.tab]=loc.sec}
-  try{status=JSON.parse(await api("/api/status"))}catch(e){}
+  try{status=JSON.parse(await timedApi("/api/status",{cache:"no-store"}))}catch(e){status={offline:true};$("#conn").textContent="Backend offline"}
   const listed=await refreshList();
   const startId=loc.prof&&profiles.some(p=>p.id===loc.prof)?loc.prof:status.active;
   editing=listed!==false&&profiles.some(p=>p.id===startId)?startId:"default";
