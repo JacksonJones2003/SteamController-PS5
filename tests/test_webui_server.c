@@ -74,8 +74,7 @@ int sc2_select_snapshot(char *t,char *a,char *o,char *name,size_t n) { *t=0;strc
 void sc2_select_title_name(char *o,size_t n) { if(n)*o=0; }
 void sc2_select_active_name(char *o,size_t n) { if(n)*o=0; }
 int sc2_store_valid_id(const char *id) { return strlen(id)==32||!strcmp(id,"default")||!strcmp(id,"game"); }
-int sc2_store_exists(const char *id) { return sc2_store_valid_id(id); }
-static int extra_profiles;
+static int extra_profiles, update_error;
 void sc2_store_list(void (*cb)(const char*,const char*,void*),void *u) { cb("default","Default",u); }
 int sc2_store_ids(void (*cb)(const char*,void*),void *u) {
     cb("default",u);
@@ -243,6 +242,12 @@ static void test_phone_access(void) {
     assert(phone_request(host,"POST","/api/profile?id=default",origin,NULL,"A=CROSS\n",out,sizeof(out))==401);
     assert(phone_request(host,"POST","/api/profile?id=default",NULL,token,"A=CROSS\n",out,sizeof(out))==403);
     int previous=mutations;
+    update_error=SC2_STORE_IO_ERROR;
+    assert(phone_request(host,"POST","/api/profile?id=game",origin,token,"A=CROSS\n",out,sizeof(out))==500);
+    update_error=SC2_STORE_NOT_FOUND;
+    assert(phone_request(host,"POST","/api/profile?id=game",origin,token,"A=CROSS\n",out,sizeof(out))==404);
+    update_error=0;
+    assert(mutations==previous);
     assert(phone_request(host,"POST","/api/profile?id=default",origin,token,"A=CROSS\n",out,sizeof(out))==200);
     assert(mutations==previous+1);
     assert(request(enable,out,sizeof(out))==200);
@@ -451,7 +456,7 @@ int main(void) {
 }
 
 int sc2_store_update_mode(const char *id, sc2_profile_update_fn fn, void *context, sc2_store_mode_t mode) {
- (void)mode;
+ if(update_error){assert(mode==SC2_EXISTING);return update_error;}
  sc2_profile_t p; sc2_profile_default(&p); int r=fn(&p,context);if(r)return r; return sc2_store_save(id,&p);
 }
 int sc2_store_recover_default(void) { return -1; }

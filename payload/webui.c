@@ -329,7 +329,7 @@ static int patch_profile(sc2_profile_t *p, void *context) {
         int result = check_revision(p, edit);
         if (result) return result;
     }
-    if (sc2_profile_parse_checked(edit->body, p, 0)) return -1;
+    if (sc2_profile_parse_checked(edit->body, p, 0)) return SC2_STORE_INVALID;
     return snapshot_profile(p, edit);
 }
 
@@ -633,9 +633,6 @@ static void dispatch(int fd, const webui_http_request_t *request_ptr, char *body
         sc2_profile_t p;
         profile_edit_t edit;
         if (is_post) {
-            if (phone && !sc2_store_exists(id)) {
-                REPLY_TXT(fd, 404, "Create the profile on PS5 before editing it on a phone"); return;
-            }
             if (!webui_http_profile_body_valid(&request, body)) {
                 REPLY_TXT(fd, 400, "profile requires a non-empty text/plain UTF-8 body");
                 return;
@@ -646,7 +643,13 @@ static void dispatch(int fd, const webui_http_request_t *request_ptr, char *body
             if (phone && create) { REPLY_TXT(fd, 409, "Profile already exists"); return; }
             sc2_store_mode_t mode = create ? SC2_CREATE : (*edit.expected || phone ? SC2_EXISTING : SC2_UPSERT);
             int result = sc2_store_update_mode(id, patch_profile, &edit, mode);
-            if (result == SC2_STORE_CONFLICT) { REPLY_TXT(fd,409,"Profile changed or deleted"); return; }
+            if (result == SC2_STORE_IO_ERROR) { REPLY_TXT(fd,500,"Profile storage unavailable"); return; }
+            if (phone && result == SC2_STORE_NOT_FOUND) {
+                REPLY_TXT(fd,404,"Create the profile on PS5 before editing it on a phone"); return;
+            }
+            if (result == SC2_STORE_CONFLICT || result == SC2_STORE_NOT_FOUND) {
+                REPLY_TXT(fd,409,"Profile changed or deleted"); return;
+            }
             if (result) {
                 REPLY_TXT(fd,400,"profile update failed; check storage or recover corrupt Default explicitly");return;
             }

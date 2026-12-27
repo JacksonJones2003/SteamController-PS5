@@ -542,11 +542,18 @@ int sc2_store_update_mode(const char *id, sc2_profile_update_fn update, void *co
     pthread_mutex_lock(&g_store_lock);
     sc2_profile_t profile;
     int result=sc2_store_load(id,&profile);
-    if ((mode == SC2_CREATE && result == 0) ||
-        (mode == SC2_EXISTING && result == SC2_STORE_NOT_FOUND)) result = SC2_STORE_CONFLICT;
-    if(result==SC2_STORE_NOT_FOUND){sc2_profile_default(&profile);result=0;}
-    if(!result)result=update(&profile,context);
-    if(!result)result=store_save_locked(id,&profile);
+    if (mode == SC2_CREATE && !result) result = SC2_STORE_CONFLICT;
+    if (result == SC2_STORE_NOT_FOUND && mode != SC2_EXISTING) {
+        sc2_profile_default(&profile);
+        result = 0;
+    }
+    if (!result) {
+        result = update(&profile,context);
+        /* Reserve NOT_FOUND for the locked load. Callback and replace
+         * failures may also use -1 but do not imply a missing file. */
+        if (result == SC2_STORE_NOT_FOUND) result = SC2_STORE_INVALID;
+        if (!result && store_save_locked(id,&profile)) result = SC2_STORE_IO_ERROR;
+    }
     pthread_mutex_unlock(&g_store_lock);
     return result;
 }
@@ -578,17 +585,6 @@ int sc2_store_recover_default(void) {
     return result;
 }
 
-int sc2_store_exists(const char *id) {
-    if (!sc2_store_valid_id(id)) return 0;
-    int dir = profile_directory();
-    if (dir < 0) return 0;
-    char name[SC2_ID_MAX + 8];
-    snprintf(name, sizeof(name), "%s.ini", id);
-    int fd = private_regular_open(dir, name);
-    close(dir);
-    if (fd >= 0) close(fd);
-    return fd >= 0;
-}
 
 int sc2_store_delete(const char *id) {
     return sc2_store_delete_if(id, NULL, NULL);

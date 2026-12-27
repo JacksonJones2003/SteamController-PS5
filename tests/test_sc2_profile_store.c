@@ -269,7 +269,14 @@ int main(void) {
     /* Both real callers now hold the store lock through load/patch/save. */
     CHECK(sc2_store_save("patch", &original) == 0);
     CHECK(sc2_store_update_mode("patch",update_button,(void*)(intptr_t)IN_A,SC2_CREATE)==SC2_STORE_CONFLICT);
-    CHECK(sc2_store_update_mode("absent",update_button,(void*)(intptr_t)IN_A,SC2_EXISTING)==SC2_STORE_CONFLICT);
+    CHECK(sc2_store_update_mode("absent",update_button,(void*)(intptr_t)IN_A,SC2_EXISTING)==SC2_STORE_NOT_FOUND);
+    CHECK(sc2_store_load("absent",&loaded)==SC2_STORE_NOT_FOUND);
+    fail_replace=1;
+    CHECK(sc2_store_update_mode("patch",update_button,(void*)(intptr_t)IN_A,SC2_EXISTING)==SC2_STORE_IO_ERROR);
+    fail_replace=0;
+    CHECK(mkdir(SC2_DIR "/blocked.ini",0700)==0);
+    CHECK(sc2_store_update_mode("blocked",update_button,(void*)(intptr_t)IN_A,SC2_EXISTING)==SC2_STORE_IO_ERROR);
+    CHECK(rmdir(SC2_DIR "/blocked.ini")==0);
     CHECK(pthread_create(&threads[0], NULL, patch_button, (void *)(intptr_t)IN_A) == 0);
     CHECK(pthread_create(&threads[1], NULL, patch_button, (void *)(intptr_t)IN_B) == 0);
     void *patch_result;

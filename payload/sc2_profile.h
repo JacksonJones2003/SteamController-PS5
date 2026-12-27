@@ -99,7 +99,8 @@ int  sc2_store_load(const char *id, sc2_profile_t *p);
 int  sc2_store_save(const char *id, const sc2_profile_t *p);
 typedef int (*sc2_profile_update_fn)(sc2_profile_t *, void *);
 /* One serialized load -> change -> atomic replace; malformed files are never
- * silently replaced. Callback must not re-enter the store. */
+ * silently replaced. SC2_EXISTING returns SC2_STORE_NOT_FOUND only for
+ * a missing file. Callback must not re-enter the store. */
 typedef enum { SC2_UPSERT, SC2_CREATE, SC2_EXISTING } sc2_store_mode_t;
 int sc2_store_update_mode(const char *id, sc2_profile_update_fn update, void *context, sc2_store_mode_t mode);
 int sc2_store_ids(void (*cb)(const char *, void *), void *context);
@@ -107,8 +108,6 @@ int sc2_store_update(const char *id, sc2_profile_update_fn update, void *context
 /* Explicit corrupt-default recovery preserves up to 16 exact backups. */
 /* 0 = recovered, 1 = already valid, -1 = backup/save failed. */
 int sc2_store_recover_default(void);
-/* 1 when the profile file exists (even if corrupt). */
-int sc2_store_exists(const char *id);
 int  sc2_store_delete(const char *id);
 /* Run the optional precondition under the writer lock immediately before unlink.
  * Return zero to allow deletion. The callback must not re-enter the store. */
