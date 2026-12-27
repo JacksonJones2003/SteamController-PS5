@@ -871,6 +871,68 @@ async (page) => {
   resolveSlow();await page.evaluate(()=>window.slowStatus);
   check(slowGets===1&&await page.evaluate(()=>$('#ghOn').checked&&$('#ghStatus').textContent.includes('Classic')),'slow service GET is shared across polls and still paints');
   await page.unroute('**/api/gamehooks');
+  {
+    // An edit made after the delete request stays local until explicitly restored.
+    await duplicate('restoreCopy');
+    const heldDelete=await gateProfile('restoreCopy','DELETE');
+    const deletingDraft=page.evaluate(()=>$('#del').onclick());
+    await heldDelete.started;
+    await page.evaluate(()=>{cur.DEADZONE='23';render()});
+    heldDelete.release();await deletingDraft;await heldDelete.remove();
+    check(await page.evaluate(async()=>{
+      window.confirm=()=>false;
+      return editing==='restoreCopy'&&$('#save').textContent==='Restore profile'&&
+        $('#del').disabled&&!await saveCurrent()&&isDirty()&&cur.DEADZONE==='23';
+    }),'declining restore leaves the newer local draft open');
+    check(await page.evaluate(async()=>{
+      window.confirm=()=>true;
+      return await saveCurrent()&&!isDirty()&&!$('#del').disabled&&
+        (await fetchProfile('/api/profile?id=restoreCopy')).profile.DEADZONE==='23';
+    }),'explicit restore creates a new revision with the edited values');
+    // Start without any cached list. A second 503 must keep the actual target.
+    const cold=await page.context().newPage();
+    cold.on('pageerror',error=>errors.push(error.message));
+    await cold.route('**/api/profiles*',failedList);
+    await cold.goto('http://127.0.0.1:8765/#remap/profile=default/buttons');
+    await cold.waitForFunction(()=>saved!==''&&!$('#listError').hidden);
+    await cold.evaluate(async()=>{
+      const names=['freshCopy','Fresh copy'];window.prompt=()=>names.shift();
+      await $('#dup').onclick();await $('#retryList').onclick();
+    });
+    const consistent=await cold.evaluate(()=>editing==='freshCopy'&&$('#prof').value===editing);
+    const target=await cold.evaluate(async()=>{
+      cur.DEADZONE='29';render();
+      return await saveCurrent()&&$('#prof').value===editing&&
+        (await fetchProfile('/api/profile?id=freshCopy')).profile.DEADZONE==='29';
+    });
+    await cold.unroute('**/api/profiles*',failedList);
+    await cold.evaluate(()=>refreshList());
+    const recovered=await cold.evaluate(()=>$('#prof').value===editing&&!$('#prof option[data-temporary]'));
+    await cold.route('**/api/profile?id=default',failedList);
+    await cold.evaluate(()=>{window.confirm=()=>true;return $('#del').onclick()});
+    const deletedState=await cold.evaluate(()=>$('#del').disabled&&!$('#loadError').hidden&&
+      $('#pstate').textContent.includes('Deleted')&&$('#toast').textContent!=='Deleted'&&!isDirty());
+    await cold.unroute('**/api/profile?id=default',failedList);
+    await cold.evaluate(()=>$('#retryLoad').onclick());
+    const retryOk=await cold.evaluate(()=>editing==='default'&&$('#pstate').textContent==='Saved'&&
+      ![...$('#prof').options].some(o=>o.value==='freshCopy'));
+    // Keep the first response pending across tab changes and timer ticks.
+    let attempts=0,releaseStuck;
+    const stuck=new Promise(resolve=>releaseStuck=resolve);
+    await cold.route('**/api/gamehooks',async route=>{
+      const first=++attempts===1;
+      if(first)await stuck;
+      await route.fulfill({json:{saved:first?0:1,policy:first?0:1,mode:2,feedback:1}});
+    });
+    await cold.evaluate(()=>{switchTab('help');switchTab('remap');switchTab('help')});
+    const resumedRead=await cold.waitForFunction(()=>$('#ghOn').checked,null,{timeout:11000}).then(()=>true,()=>false);
+    releaseStuck();await cold.waitForTimeout(100);
+    const freshRead=await cold.evaluate(()=>$('#ghOn').checked);
+    await cold.close();
+    check(consistent&&target&&recovered,'cold list failure, retry, save and recovery keep the selected ID');
+    check(deletedState&&retryOk,'deleted profile is marked and cannot be deleted twice while Default is unavailable');
+    check(resumedRead&&attempts>=2&&freshRead,'hung Game Hooks read expires and cannot overwrite its successor');
+  }
   check(errors.length===0, 'no JavaScript runtime errors');
   return {result:'PASS',checks:passed.length,passed,decoded,hardware:'NOT_RUN; loopback fixture only'};
 }

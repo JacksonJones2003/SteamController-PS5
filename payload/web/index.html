@@ -765,7 +765,14 @@ function isDirty(){return saveUnconfirmed||(saved!==""&&fmt(cur)!==saved)}
 function dirty(){const d=isDirty();const bar=$("#savebar");bar.classList.toggle("show",d);
   if(d)bar.removeAttribute("inert");else bar.setAttribute("inert","");
   bar.setAttribute("aria-hidden",d?"false":"true");$("#saveName").textContent=pname(editing);
-  const s=$("#pstate");s.textContent=!saved?($("#loadError").hidden?"Loading…":"Not loaded"):saveUnconfirmed?"Save not confirmed":d?"Unsaved changes":"Saved";s.classList.toggle("dirty",d||!saved)}
+  const deleted=editorRevision==="new";
+  $("#del").disabled=deleted||editing==="default";
+  $("#save").textContent=deleted?"Restore profile":"Save changes";
+  $("#guardSave").textContent=deleted?"Restore profile":"Save";
+  const s=$("#pstate");
+  s.textContent=!saved?($("#loadError").hidden?"Loading…":"Not loaded"):saveUnconfirmed?"Save not confirmed":
+    deleted?(d?"Deleted · local draft":"Deleted"):d?"Unsaved changes":"Saved";
+  s.classList.toggle("dirty",d||!saved||deleted)}
 
 /* ── storage (optional: the page works without it) ── */
 const store=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}, recall=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
@@ -1171,7 +1178,7 @@ function selectEditor(){
   const select=$("#prof");
   select.querySelector("option[data-temporary]")?.remove();
   if(![...select.options].some(o=>o.value===editing)){
-    const option=new Option(cur.name||editing,editing);
+    const option=new Option(plabel({id:editing,name:cur.name||editing}),editing);
     option.dataset.temporary="";select.add(option);
   }
   select.value=editing;
@@ -1206,7 +1213,7 @@ async function loadAuthorized(id,ticket,stamp,push=true){
     ++editorGeneration;editorRevision=revision;editing=id;
     $("#loadError").hidden=$("#conflict").hidden=true;
     cur=loaded;saved=fmt(cur);saveUnconfirmed=false;
-    $("#profileRecovery").hidden=true;selectEditor();$("#del").disabled=id==="default";render();
+    $("#profileRecovery").hidden=true;selectEditor();render();
     if(history.state?.profileLocation)history.replaceState(null,"",location.hash);
     syncHash(push);return true;
   }catch(e){if(ticket===navigationGeneration){selectionCommitted();$("#loadError").hidden=false;$("#retryLoad").onclick=()=>load(id);dirty();if(id==="default"&&e.status===500)$("#profileRecovery").hidden=false;toast("Profile load failed: "+e.message)}return false}
@@ -1240,6 +1247,7 @@ async function refreshList(){
     if(ticket!==listGeneration)return;
     $("#listError").hidden=false;
     if(!profiles.length)$("#prof").replaceChildren(new Option("Default","default"));
+    selectEditor();
     return false;
   }
   if(ticket!==listGeneration)return;
@@ -1283,6 +1291,7 @@ let saving=false;
 function saveCurrent(){
   if(savePromise)return savePromise;
   if(!saved){toast("Profile is still loading; nothing was saved");return false}
+  if(editorRevision==="new"&&!confirm(`Restore deleted profile "${editing}" from this local draft?`))return false;
   const id=editing,ticket=editorGeneration;
   saving=true;$("#save").disabled=$("#revert").disabled=true;
   savePromise=Promise.resolve().then(async()=>{
@@ -1382,7 +1391,7 @@ $("#impFile").onchange=async e=>{
   }catch(error){toast("Import rejected: "+error.message)}
 };
 $("#del").onclick=async()=>{
-  if(editing==="default"||!confirm(`Delete "${pname(editing)}"?`))return;
+  if(editing==="default"||editorRevision==="new"||!confirm(`Delete "${pname(editing)}"?`))return;
   const ticket=++navigationGeneration,id=editing;
   if(!await canLeaveProfile()||ticket!==navigationGeneration)return;
   const stamp=draftStamp();
@@ -1394,10 +1403,13 @@ $("#del").onclick=async()=>{
       for(const option of [...select.options])if(option.value===id)option.remove();
     }
     selectEditor();
-    if(generation===editorGeneration&&editing===id)editorRevision="new";
+    if(generation===editorGeneration&&editing===id){
+      editorRevision="new";saveUnconfirmed=false;$("#conflict").hidden=true;dirty();
+    }
     await refreshList();
-    if(operationCurrent(ticket,stamp))await loadAuthorized("default",ticket,stamp);
-    toast("Deleted");
+    if(ticket!==navigationGeneration)return;
+    if(!operationCurrent(ticket,stamp)){toast("Profile deleted. Your local draft is still open.");return}
+    if(await loadAuthorized("default",ticket,stamp))toast("Deleted");
   }catch(e){
     if(ticket!==navigationGeneration)return;
     if([404,409].includes(e.status))$("#conflict").hidden=false;
@@ -1636,21 +1648,25 @@ $("#logCopy").onclick=async()=>{
 let hooksBusy=false,modeBusy=false,hooksGeneration=0,hooksRead=null;
 function paintHooks(){
   if(hooksBusy)return;
-  // Share one GET across timer ticks. Only a mutation invalidates it.
+  // Share one bounded GET across timer ticks and tab changes.
   if(hooksRead?.ticket===hooksGeneration)return hooksRead.promise;
   const ticket=hooksGeneration;
-  const promise=readHooks(ticket).finally(()=>{
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),8000);
+  const promise=readHooks(ticket,controller.signal).finally(()=>{
+    clearTimeout(timeout);
     if(hooksRead?.ticket===ticket)hooksRead=null;
   });
-  hooksRead={ticket,promise};
+  hooksRead={ticket,promise,controller};
   return promise;
 }
-async function readHooks(ticket){
-  let v;try{v=JSON.parse(await api("/api/gamehooks"))}catch(e){
-    if(ticket===hooksGeneration)$("#ghStatus").textContent="Game hooks status unavailable";
+async function readHooks(ticket,signal){
+  let v;try{v=JSON.parse(await api("/api/gamehooks",{signal,cache:"no-store"}))}catch(e){
+    if(ticket===hooksGeneration)$("#ghStatus").textContent=signal.aborted?
+      "Status timed out. Settings may be out of date. Retrying…":"Game hooks status unavailable";
     return;
   }
-  if(ticket!==hooksGeneration||hooksBusy)return;
+  if(signal.aborted||ticket!==hooksGeneration||hooksBusy)return;
   $("#ghIn").checked=!!v.input;$("#ghVib").checked=!!v.vibration;$("#ghAud").checked=!!v.audio;
   if(document.activeElement!==$("#ghMode"))$("#ghMode").value=String(v.mode);
   const who=v.mode===0?"Both controllers are active.":(v.owner?"Steam Controller in control.":"DualSense in control.");
@@ -1670,7 +1686,7 @@ async function readHooks(ticket){
 }
 async function setHooks(q){
   if(hooksBusy)return false;
-  hooksBusy=true;++hooksGeneration;
+  hooksBusy=true;++hooksGeneration;hooksRead?.controller.abort();
   try{await api("/api/gamehooks?"+q,{method:"POST"})}
   catch(e){toast(e.message||"Setting failed");return false}
   finally{hooksBusy=false}
@@ -1679,7 +1695,7 @@ async function setHooks(q){
 $("#ghOn").onchange=async e=>{
   const on=e.target.checked;
   if(on&&!confirm("Enable experimental game hooks? This patches the running game's controller code so PS5 vibration and haptics reach the Steam Controller. Leave it off if a game becomes unstable.")){e.target.checked=false;return}
-  hooksBusy=true;++hooksGeneration;
+  hooksBusy=true;++hooksGeneration;hooksRead?.controller.abort();
   try{const message=await api("/api/gamehooks?hooks="+(on?1:0),{method:"POST"});toast(message);hooksBusy=false;await paintHooks()}
   catch(error){toast(error.message||"Game-hook toggle failed");e.target.checked=!on;hooksBusy=false;await paintHooks()}
 };
