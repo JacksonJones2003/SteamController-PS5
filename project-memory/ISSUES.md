@@ -409,3 +409,7 @@ Open P1/P2 items and acceptance cases [F129–F138](../docs/development/RELEASE_
 ## 2026-12-27 — resolution of local audit blockers
 
 P0-RUNTIME-POLICY-01 and P0-LINK-NEUTRAL-01 RESOLVED in code and host tests at `61b0042d58d007b35e3361f42572d487910797d8`. See [audit follow-up](../docs/development/RELEASE_AUDIT_2026-12-27.md). F129–138 also addressed. No conclusions about physical feedback, Media or startup on the reported firmware. GitHub #10, #11 and #12 still require external evidence. Hardware H-01/02/03/04/05/09/12 remain BLOCKED.
+
+## 2026-12-27 — v1.6.6 repeat audit, open local findings
+
+[Details and acceptance checks](../docs/development/RELEASE_AUDIT_1.6.6.md). P1 F139–F142, F144, F147 and F148 concern cross-title input, USB feedback, the wrong pause action and loss of profile edits. P2 F143, F145, F146 and F149 concern recovery, slow status and profile selection. F127/F128 host regressions still pass. No new P0 identified. GitHub #10–#12 were closed before this audit. Their hardware questions remain unverified. These local findings have no corresponding newly opened GitHub issues.

@@ -1,5 +1,10 @@
 # Project memory — current continuation entry
 
+## 2026-12-27 — repeat audit of the published tag
+
+[Open F139–F149](../docs/development/RELEASE_AUDIT_1.6.6.md) on 93c04c4. [Host and SDK checks](TEST_LOG.md#recheck-166) passed alongside negative scenarios for title changes, feedback and WebUI. No new P0 observed. No PS5 testing. Start the next repair pass with F139 in tests/test_sc2_profile_selection.c and payload/sc2_profile.c (`apply_selection`). Run `make -C tests build/test_sc2_profile_selection && (cd tests && ./build/test_sc2_profile_selection)`. Keep unrelated saves from clearing Toggle.
+
+
 ## 2026-12-27 — v1.6.6-experimental published
 
 [v1.6.6-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.6-experimental) is the current experimental build from `93c04c4407ff68bb1305821bdbc31f0c1ce56764`. See [current status](CURRENT_STATUS.md) and [release evidence](../docs/development/DEV_RELEASE.md). Physical PS5 verification remains NOT_RUN. The stable release gate and firmware compatibility status are unchanged.

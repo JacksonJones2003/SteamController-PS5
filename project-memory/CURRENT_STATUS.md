@@ -1,5 +1,11 @@
 # Current — published v1.6.6-experimental (2026-12-27)
 
+## 2026-12-27 — repeat audit of the published tag
+
+[Open F139–F149](../docs/development/RELEASE_AUDIT_1.6.6.md) on 93c04c4. [Host and SDK checks](TEST_LOG.md#recheck-166) passed alongside negative scenarios for title changes, feedback and WebUI. No new P0 observed. No PS5 testing. Start the next repair pass with F139 in tests/test_sc2_profile_selection.c and payload/sc2_profile.c (`apply_selection`). Run `make -C tests build/test_sc2_profile_selection && (cd tests && ./build/test_sc2_profile_selection)`. Keep unrelated saves from clearing Toggle.
+
+## Publication record
+
 GitHub published [v1.6.6-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.6-experimental) at 2026-12-27T08:28:39Z from `93c04c4407ff68bb1305821bdbc31f0c1ce56764` through [DEV workflow 52081168667](https://github.com/MNeroba/SteamController-PS5/actions/runs/52081168667). The tag resolves to the selected source. All seven downloaded assets matched their GitHub digests. The single ELF is 2,331,296 bytes with SHA-256 `aa1f1ed7e9869716a2a1479db3ff5dce893856d98734cddf1af1f26f8bc6aa46`. The checksum file, Payload Manager metadata, embedded version and source SHA match.
 
 Physical PS5 verification remains NOT_RUN. The stable release gate and firmware compatibility status are unchanged. For the next source change, run `make -C tests clean test && make -C tests sanitize && python3 payload/gen_html.py && bash scripts/run_webui_browser.sh`. Keep physical checks on hold until requested.

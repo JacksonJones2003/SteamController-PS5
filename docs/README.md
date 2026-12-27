@@ -1,5 +1,7 @@
 # Documentation
 
+[Repeat audit of v1.6.6 (Russian)](development/RELEASE_AUDIT_1.6.6.md) covers open findings F139–F149 and host comparisons with v1.6.5.
+
 The [v1.6.6-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.6-experimental) prerelease includes the fixes from the [December release audit (Russian)](development/RELEASE_AUDIT_2026-12-27.md). See the [changelog](../CHANGELOG.md) for user-facing changes and the [Issue #12 audit](development/ISSUE12_REGRESSION_AUDIT_2026-12-01.md) for earlier startup fixes. Physical PS5 behavior remains unverified.
 
 Start with the [project overview](../README.md) and [current status](../project-memory/CURRENT_STATUS.md). [Loading](development/LOADING.md), [build](BUILDING.md), [tile](development/SETTINGS_TILE.md) and [VDA/storage checklist](development/VDA_PENDING.md) describe the current version. Dated reviews and archived specifications retain the versions and results they actually reviewed.
