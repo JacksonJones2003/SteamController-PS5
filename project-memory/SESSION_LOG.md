@@ -1720,3 +1720,7 @@ Compared 4a432a4 with 06fa8d7 and reviewed four upstream repositories. [Report](
 ## 2026-12-27 — local fixes after v1.6.8-experimental
 
 Implemented F161 in d99f417, USB and reporting in 48533c8, portal and browser coverage in 619ac7f. No publication or deployment. Next offline regression command from root is `make -C tests clean test && make -C tests sanitize && bash scripts/run_webui_browser.sh`. Hardware testing remains on hold. [Resolution matrix](../docs/development/RELEASE_AUDIT_1.6.8.md) · [Test record](TEST_LOG.md#fix-158-165).
+
+## 2026-12-27 — WebUI F166–F176
+
+[Console and mobile review](../docs/development/WEBUI_AUDIT_1.6.8.md) · [host results](TEST_LOG.md#webui-check-168). Open P1 findings F166 section jumps, F167 overlapping mobile navigation and F168 silently discarded edits before initial load. P2 F169–F176 cover request recovery, pairing display, focus, intermediate widths, profile labels and unsupported live input hints. Audit only. No changes to product behavior, remote issues or releases. Next offline check after adding regression assertions in tests/webui_remap_browser.js — `bash scripts/run_webui_browser.sh`. PS5 NOT_RUN.

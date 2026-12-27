@@ -1,5 +1,9 @@
 # Project memory — current continuation entry
 
+## 2026-12-27 — console and mobile WebUI audit
+
+[Open F166–F176](../docs/development/WEBUI_AUDIT_1.6.8.md) · [Host results](TEST_LOG.md#webui-check-168). No product changes in this audit. First follow-up when fixes are requested — add a failing section visibility assertion after a real Gyro click in `tests/webui_remap_browser.js`, before any automatic scroll. Run `bash scripts/run_webui_browser.sh`. Also cover header resizing and editing before the first profile load. Physical PS5 and phone NOT_RUN.
+
 ## 2026-12-27 — local follow-up to 1.6.8
 
 F158–F165 implemented through `619ac7f192676c2f1bb1c833bcbefd2793111515`. [Resolution table](../docs/development/RELEASE_AUDIT_1.6.8.md) · [Verification](TEST_LOG.md#fix-158-165). Host, sanitizers, Chromium and SDK cross-build passed. No version, tag, remote or hardware changes. Earlier open items below describe the published source.
