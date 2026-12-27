@@ -1,8 +1,8 @@
 # Experimental DEV build: loading and configuration
 
-Current prerelease: [v1.6.5-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.5-experimental). Use its one ELF and matching checksum. The FW 13.20 result in issue #11 applies to the reporter's patch. This release still needs controlled console verification.
+Current prerelease: [v1.6.6-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.6-experimental). Use its one ELF and matching checksum. The FW 13.20 result in issue #11 applies to the reporter's patch. This release still needs controlled console verification.
 
-v1.6.5-experimental includes the Issue #12 startup and diagnostics fixes. The first-run failure path was identified in source; the reporter's FW 13.60 cause remains unconfirmed without logs.
+v1.6.6-experimental updates profile saving, input recovery and vibration handling. Reload any open settings page after updating so the editor and payload use the same profile revision checks.
 
 
 **Experimental development build. Not verified on physical PS5 hardware. PS5 firmware 13.60 is the intended test environment, not a confirmed compatible firmware. Use at your own risk.**
@@ -18,10 +18,10 @@ This is a native PS5 ELF, not a PKG/FPKG. A stock console cannot load it using t
 
    ```sh
    # Linux
-   ELF=SteamController-PS5-v1.6.5-experimental.elf
+   ELF=SteamController-PS5-v1.6.6-experimental.elf
    sha256sum --check "$ELF.sha256"
    # macOS
-   ELF=SteamController-PS5-v1.6.5-experimental.elf
+   ELF=SteamController-PS5-v1.6.6-experimental.elf
    shasum -a 256 -c "$ELF.sha256"
    ```
 
@@ -29,7 +29,7 @@ This is a native PS5 ELF, not a PKG/FPKG. A stock console cannot load it using t
 4. Start your independently confirmed compatible payload loader. If it accepts an ELF over TCP, send the verified file to its actual port:
 
    ```sh
-   ELF=SteamController-PS5-v1.6.5-experimental.elf
+   ELF=SteamController-PS5-v1.6.6-experimental.elf
    nc -w 8 <PS5-IP> <loader-port> < "$ELF"
    ```
 
@@ -39,7 +39,7 @@ This is a native PS5 ELF, not a PKG/FPKG. A stock console cannot load it using t
 
 Stop the running payload and wait for its shutdown to finish. Verify and load the current ELF using the steps above. Keep the previous verified file for rollback.
 
-## First launch — v1.6.5-experimental
+## First launch — v1.6.6-experimental
 
 1. Load the verified ELF through an independently confirmed compatible payload loader.
 2. The payload tries to register **Steam Controller Settings** in the PS5 Media section in the background when the per-title installer is available. Registration is retried when the post-success marker or embedded assets are missing; a staged-but-unregistered directory is not treated as installed. Existing foreign or inaccessible paths are not overwritten. Watch for the console notification and check Media.
@@ -57,9 +57,9 @@ The console listener keeps its IPv4 loopback binding and Host/Origin validation.
 
 The listener binds a specific local IPv4 address. Phone peers must be on its local subnet. Enrollment is single-use and limited to five attempts. The phone credential is held in memory and scoped to the paired address. Phone access uses unencrypted HTTP, so enable it on a trusted home network. PS5 system controls, logs, diagnostics, profile creation and deletion remain available from the console. A physical PS5-to-phone session is still unverified.
 
-### Changes in source after v1.6.5
+### Profile editing and feedback in v1.6.6
 
-If another editor saves the same profile, keep the draft using **Export draft** before choosing **Reload saved version**. After a library error, **Retry list** restores the selector without replacing an open draft. A new editor requires a matching payload.
+If another editor saves the same profile, keep the draft using **Export draft** before choosing **Reload saved version**. After a library error, **Retry list** restores the selector without replacing an open draft.
 
 **Quick setup** saves preferences. The **In games** switch is a separate opt-in that survives a restart. The status shows the saved switch, running worker and available feedback source separately. An accepted vibration request can still fail during USB delivery. Confirm the result by feel.
 
@@ -77,7 +77,7 @@ For a test report, record the exact payload SHA, ELF checksum, SDK, measured con
 
 The same ELF contains the icon and fixed Media/deeplink metadata. The first-run worker attempts registration automatically without touching a pre-existing title directory. A successful installer return is not proof that the tile appears or opens on a particular firmware. See [SETTINGS_TILE.md](SETTINGS_TILE.md) for errors and retry. The tile opens settings; it does not start the payload. Remove it using the normal console Delete action.
 
-The Media tile is not required for diagnostics. While the payload is running, open an available browser on the PS5 itself (for example through the system's browser entry point) and enter `http://127.0.0.1:8090/`. From the WebUI, **Settings & help → Diagnostics → Show report** displays filtered application details in current source. Choose **Download text file** to save a copy. Published v1.6.5 uses **Download Diagnostic Report**. **Troubleshooting log → Copy log** copies the sanitized application log. Review the report before sharing. Native PS5 browser/download behavior is unverified.
+The Media tile is not required for diagnostics. While the payload is running, open an available browser on the PS5 itself (for example through the system's browser entry point) and enter `http://127.0.0.1:8090/`. From the WebUI, **Settings & help → Diagnostics → Show report** displays filtered application details. Choose **Download text file** to save a copy. **Troubleshooting log → Copy log** copies the sanitized application log. Review the report before sharing. Native PS5 browser/download behavior is unverified.
 
 The file logs are `/data/ghostpad/gc_status.log` (current run) and `/data/ghostpad/gc_status.log.prev` (previous run). If the WebUI does not start, use the console file-transfer tool already available in the test setup to retrieve those two files. A failed file-log sink is reported to kernel logging; controller startup continues after the PID lock has been acquired. If the work directory or PID lock itself is unavailable, the payload stops before claiming controller ownership and reports the failure to kernel logging.
 

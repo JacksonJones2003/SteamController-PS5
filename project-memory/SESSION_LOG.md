@@ -1672,3 +1672,7 @@ Next host step from the repository root, if the local audit attachment is availa
 ## 2026-12-27 — user requested all audit corrections without PS5 testing
 
 Applied F127–F138 in small local commits through `61b0042d58d007b35e3361f42572d487910797d8`. [Test evidence](TEST_LOG.md#local-fixes-2026-12-27) includes expected failures and final clean builds. DEV critical list cleared after both P0 regressions were addressed. No push, tags, release, GitHub comments or hardware actions. Local app version retained. Next offline command `python3 scripts/check_release_gate.py` will remain blocked pending permitted physical evidence. If further edits are made, rerun CURRENT_STATUS host and build checks on the new source SHA.
+
+## 2026-12-27 — v1.6.6-experimental release preparation
+
+Owner authorized a new experimental prerelease after CI success. Updated the payload version, manager metadata, workflow input, changelog and bundled guide. Local changelog, DEV packaging and stable gate fixtures passed. Select the exact tested source through the manual DEV workflow. Publication pending GitHub acknowledgement. Physical PS5 NOT_RUN.

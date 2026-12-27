@@ -2,6 +2,27 @@
 
 DEV entries describe software and build verification. They do not establish physical PS5 compatibility. The dev.1–dev.9 and v1.0.0-experimental.1/.2 GitHub releases and tags were removed during the 1.0.0 Experimental consolidation; the entries below remain historical records and their assets are archived outside the repository.
 
+## v1.6.6-experimental
+
+2026-12-27 · Experimental release following the desktop audit. Physical PS5 testing remains pending.
+
+### Bug Fixes
+
+- Changing Bridge or DualSense hand-off now preserves the saved Game Hooks switch. A failed write warns that the previous setting may return on restart.
+- Losing the controller connection clears queued Steam/PS presses. Only a valid input report restores the connection.
+- Saving another profile no longer resets a held Toggle. Deleting a locked profile restores automatic selection and respects the saved Default.
+- The editor keeps your draft if another editor changes the profile. Undo reloads the stored version when a save could not be confirmed.
+- Classic rumble stays available when Game Hooks is waiting or cannot read the game. Switching sources stops the previous effect.
+- The vibration test keeps Auto selected after a successful USB transfer. It distinguishes queued requests, completed transfers, failures and dropped pulses.
+- Going offline clears stale game, input and gyro indicators. The phone editor no longer reports a disconnect when gyro data is unavailable.
+
+### New Features / Improvements
+
+- The USB reader submits current input and button releases before servicing feedback. It collects interrupt OUT completions across input cycles.
+- Large profile libraries load in pages. If the list fails, you can still open Default and retry without losing edits.
+- Diagnostics now separate startup settings, saved choices, running services and the active feedback source. Show the report on screen before choosing whether to download it.
+- Quick setup explains when it saves preferences while Game Hooks is off. Small Steam Controller buttons are easier to select on touchscreens.
+
 ## v1.6.5-experimental
 
 2026-12-01 · Experimental release following the issue #12 startup audit. Physical PS5 verification remains pending; FW 13.60 compatibility is not claimed.
