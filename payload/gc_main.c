@@ -592,7 +592,7 @@ static void poll_remote_rumble(slot_registry_token_t token,
     if (result != RUNTIME_REMOTE_OK && result != RUNTIME_REMOTE_IDLE &&
         gc_diag_once_claim(&g_remote_setting_diag)) {
         if (result == RUNTIME_REMOTE_OPTIONAL_UNAVAILABLE)
-            gp_log("optional API stage=remote-setting/resolve unavailable errno=%d (%s); vibration forwarding disabled; controller remains active\n",
+            gp_log("optional API stage=remote-setting/resolve unavailable errno=%d (%s); classic rumble unavailable; controller remains active\n",
                    g_remote_setting_resolve_error,
                    strerror(g_remote_setting_resolve_error));
         else if (result == RUNTIME_REMOTE_READ_FAILED)
@@ -2541,7 +2541,7 @@ int main(void) {
     }
     gp_log("safe mode defaults: game-memory probe/hooks and DualSense hand-off require explicit runtime-policy opt-in; WebUI is loopback-only without a code; USB accepts only Steam Controller 2026 identities\n");
     if (!g_runtime_policy.enable_game_hooks)
-        gp_log("in-game vibration/trigger feedback unavailable: ENABLE_GAME_HOOKS=0; manual WebUI haptics still work\n");
+        gp_log("startup ENABLE_GAME_HOOKS=0. Classic rumble depends on the virtual controller. WebUI tests use a separate path.\n");
 
     /* Start controller manager — handles all detection, VDA creation, USB threads */
     if (!g_signal_stop && !runtime_is_stopping()) {

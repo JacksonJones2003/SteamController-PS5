@@ -451,11 +451,12 @@ int diagnostics_report(char *out, size_t cap, const diagnostics_steam_t *steam) 
     add(&w,
         "Connected=%d paused=%d active-input-mask=0x%08x mapped-inputs=%d shift=%d\nGyro: "
         "wanted=%d IMU=%d active=%d calibrated=%d\nTrackpad modes: left=%d right=%d\nHaptics: "
-        "available=%d OUT=%d queued=%u sent=%u failed=%u last-error=%d via=%d\n",
+        "available=%d OUT=%d method=%d pulses-queued=%u pulses-dropped=%u sent=%u failed=%u last-error=%d via=%d\n",
         steam->steam.live_connected, steam->paused, steam->steam.live_inputs, steam->mappings,
         steam->shift, steam->gyro_wanted, steam->gyro_imu, steam->gyro_active,
         steam->gyro_calibrated, steam->left_trackpad_mode, steam->right_trackpad_mode,
-        steam->steam.haptic_available, steam->steam.haptic_out_ep, steam->steam.haptic_queued,
+        steam->steam.haptic_available, steam->steam.haptic_out_ep, steam->steam.haptic_method,
+        steam->steam.haptic_queued, steam->steam.haptic_dropped,
         steam->steam.haptic_sent, steam->steam.haptic_failed, steam->steam.haptic_last_err,
         steam->steam.haptic_last_via);
     add(&w,

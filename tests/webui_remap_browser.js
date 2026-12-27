@@ -67,6 +67,10 @@ async (page) => {
       if(path.startsWith('/api/')&&(!paired||!enabled||req.headers().authorization!==('Bearer '+bearer))){
         await route.fulfill({status:401,body:'Pair the phone on PS5'});return;
       }
+      if(path==='/api/status'){
+        await route.fulfill({json:{connected:1,title:'',title_name:'',active:'default',active_name:'Default'}});
+        return;
+      }
       if(path==='/api/profile'&&req.method()==='POST')phoneWrites++;
       const response=await route.fetch({url:req.url().replace(phoneUrl,'http://127.0.0.1:8765/')});
       await route.fulfill({response});
@@ -81,8 +85,8 @@ async (page) => {
     await phone.locator('#phonePairForm button').click();
     await phone.waitForFunction(()=>saved!==''&&cur.A==='CROSS');
     check(!await phone.locator('#phonePair').isVisible(),'valid pairing code unlocks the phone editor');
-    await phone.evaluate(()=>{status={connected:1};paintGyro()});
-    check(await phone.evaluate(()=>!$('#gyroLive').textContent.includes('not connected')),'phone omitting gyro never implies disconnect');
+    await phone.waitForFunction(()=>$('#conn').textContent==='Controller connected');
+    check(await phone.evaluate(()=>$('#gyroLive').textContent.includes('available on the console')),'phone omitting gyro never implies disconnect');
     await phone.locator('#steamStage svg:not([hidden]) .ctl[data-k="A"]').tap();
     await phone.locator('#clear').tap();
     await phone.locator('#pick .g-CIRCLE').tap();

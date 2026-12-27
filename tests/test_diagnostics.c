@@ -71,9 +71,13 @@ int main(void) {
     diagnostics_log("01:23:45:67:89:ab", 1800);
     diagnostics_log("12345678", 1801);
     strcpy(s.profile, "My\nProfile\033");
+    s.steam.haptic_method = 0;
+    s.steam.haptic_last_via = 1;
+    s.steam.haptic_dropped = 7;
     s.steam.haptic_last_err = -5;
     s.gyro_imu = 1;
     n = diagnostics_report(out, sizeof(out), &s);
+    assert(strstr(out,"method=0") && strstr(out,"dropped=7") && strstr(out,"via=1"));
     assert(n > 0);
     assert(strstr(out,"WebUI storage stage: file-sync; errno=5"));
     assert(strstr(out,"assignment pending; ownership unresolved"));
