@@ -6,6 +6,8 @@
 #define _DARWIN_C_SOURCE
 #endif
 #include "runtime_policy.h"
+#include "private_file.h"
+#include <pthread.h>
 
 #include <errno.h>
 #include <stdio.h>
@@ -206,4 +208,34 @@ runtime_policy_load_file(const char *path, runtime_policy_t *policy)
         return -1;
     }
     return 0;
+}
+
+static pthread_mutex_t writer = PTHREAD_MUTEX_INITIALIZER;
+static int direct_backend;
+
+void runtime_policy_set_boot_backend(int direct) {
+    pthread_mutex_lock(&writer);
+    direct_backend = !!direct;
+    pthread_mutex_unlock(&writer);
+}
+
+int runtime_policy_update(runtime_switch_t feature, int on) {
+    char text[RUNTIME_POLICY_MAX_BYTES];
+    runtime_policy_t current;
+    int result = -1;
+    pthread_mutex_lock(&writer);
+    if (runtime_policy_load_file(RUNTIME_POLICY_PATH, &current) < 0 ||
+        (on && (direct_backend || current.enable_direct_hid))) goto done;
+    switch (feature) {
+        case RUNTIME_HOOKS: current.enable_game_hooks = !!on; break;
+        case RUNTIME_BRIDGE: current.enable_bridge_probe = !!on; break;
+        case RUNTIME_HANDOFF: current.enable_ds_handoff = !!on; break;
+        default: goto done;
+    }
+    int length = runtime_policy_serialize(&current, text, sizeof(text));
+    if (length > 0)
+        result = private_text_replace(RUNTIME_POLICY_PATH, text, (size_t)length);
+done:
+    pthread_mutex_unlock(&writer);
+    return result;
 }

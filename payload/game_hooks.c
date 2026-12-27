@@ -471,27 +471,13 @@ int game_hooks_set(int input_on, int vibe_on, int mode) {
 
 /* Persist the complete policy so the toggle also survives a payload restart.
  * The file remains the single source of truth read by main at startup. */
-static int persist_hooks_policy(const runtime_policy_t *policy) {
-    char text[256];
-    int length = runtime_policy_serialize(policy, text, sizeof(text));
-    if (length <= 0) return -1;
-    return private_text_replace(RUNTIME_POLICY_PATH, text, (size_t)length);
-}
-
 int game_hooks_set_runtime_enabled(int enable, char *message, size_t capacity) {
     if (!message || !capacity) return -1;
     message[0] = 0;
     pthread_mutex_lock(&g_toggle_lock);
     runtime_policy_t policy;
     int loaded = runtime_policy_load_file(RUNTIME_POLICY_PATH, &policy);
-    if (loaded < 0) {
-        if (!enable) {
-            (void)game_hooks_stop();
-            snprintf(message, capacity,
-                     "Game hooks stopped for this run, but the runtime policy is invalid and was not changed");
-            pthread_mutex_unlock(&g_toggle_lock);
-            return -1;
-        }
+    if (loaded < 0 && enable) {
         snprintf(message, capacity,
                  "Runtime policy is invalid or inaccessible; refusing to enable game hooks");
         pthread_mutex_unlock(&g_toggle_lock);
@@ -509,23 +495,17 @@ int game_hooks_set_runtime_enabled(int enable, char *message, size_t capacity) {
             pthread_mutex_unlock(&g_toggle_lock);
             return -1;
         }
-        if (game_hooks_worker_active()) {
-            snprintf(message, capacity, "Game hooks are already enabled");
-            pthread_mutex_unlock(&g_toggle_lock);
-            return 0;
-        }
-        policy.enable_game_hooks = 1;
-        if (persist_hooks_policy(&policy) != 0) {
+        if (runtime_policy_update(RUNTIME_HOOKS, 1) != 0) {
             snprintf(message, capacity, "Could not persist the runtime policy; game hooks were not enabled");
             pthread_mutex_unlock(&g_toggle_lock);
             return -1;
         }
-        game_hooks_start();
+        if (!game_hooks_worker_active()) game_hooks_start();
         if (!game_hooks_worker_active()) {
-            policy.enable_game_hooks = 0;
-            (void)persist_hooks_policy(&policy);
-            snprintf(message, capacity,
-                     "Game-hook worker could not start; policy reverted. Restart the payload and retry");
+            int reverted = runtime_policy_update(RUNTIME_HOOKS, 0) == 0;
+            snprintf(message, capacity, "%s", reverted ?
+                     "Game hooks could not start. The saved switch is off." :
+                     "Game hooks could not start. Disable was not saved. Check policy before restart.");
             pthread_mutex_unlock(&g_toggle_lock);
             return -1;
         }
@@ -534,9 +514,15 @@ int game_hooks_set_runtime_enabled(int enable, char *message, size_t capacity) {
         pthread_mutex_unlock(&g_toggle_lock);
         return 0;
     }
-    policy.enable_game_hooks = 0;
-    (void)persist_hooks_policy(&policy);
+    int saved = runtime_policy_update(RUNTIME_HOOKS, 0) == 0;
     int stopped = game_hooks_stop();
+    if (!saved) {
+        snprintf(message, capacity, "%s Disable was not saved. Hooks may return after restart.",
+                 stopped < 0 ? "Worker could not stop." :
+                 stopped == GAME_HOOKS_STOP_ROLLBACK_PENDING ? "Rollback pending." : "Worker stopped.");
+        pthread_mutex_unlock(&g_toggle_lock);
+        return -1;
+    }
     if (stopped < 0) {
         snprintf(message, capacity,
                  "Game hooks disabled in the policy, but the worker could not be joined; restart the payload");

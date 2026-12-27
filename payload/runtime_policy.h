@@ -34,4 +34,10 @@ int runtime_policy_serialize(const runtime_policy_t *policy, char *out,
  * unsafe or inaccessible storage with every optional service disabled. */
 int runtime_policy_load_file(const char *path, runtime_policy_t *policy);
 
+/* The startup snapshot stays immutable. Every persisted service switch
+ * reads and updates the latest on-disk policy under a single writer lock. */
+typedef enum { RUNTIME_HOOKS, RUNTIME_BRIDGE, RUNTIME_HANDOFF } runtime_switch_t;
+int runtime_policy_update(runtime_switch_t feature, int on);
+void runtime_policy_set_boot_backend(int direct);
+
 #endif

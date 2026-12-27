@@ -620,13 +620,6 @@ static int runtime_cancel_requested(void *context) {
     return runtime_is_stopping() || power_session_paused(&g_power);
 }
 
-static int persist_runtime_policy(const runtime_policy_t *policy) {
-    char text[RUNTIME_POLICY_MAX_BYTES];
-    int n = runtime_policy_serialize(policy, text, sizeof(text));
-    if (n <= 0) return -1;
-    return private_text_replace(RUNTIME_POLICY_PATH, text, (size_t)n);
-}
-
 static void set_message(char *message, size_t capacity, const char *text) {
     if (message && capacity) snprintf(message, capacity, "%s", text);
 }
@@ -663,21 +656,16 @@ int runtime_feature_set_handoff(int on, char *message, size_t capacity) {
     } else {
         ds_handoff_suspend();
     }
-    runtime_policy_t next = g_runtime_policy;
-    next.enable_ds_handoff = on ? 1 : 0;
-    if (persist_runtime_policy(&next) != 0) {
+    if (runtime_policy_update(RUNTIME_HANDOFF, on) != 0) {
         if (on) {
             ds_handoff_suspend();
             if (started_observer) klog_observer_stop();
-        } else {
-            ds_handoff_start();
-            ds_handoff_set_enabled(1);
         }
-        set_message(message, capacity, "Runtime policy could not be saved");
+        set_message(message, capacity, on ? "Hand-off could not be saved" :
+                    "Hand-off suspended, but not saved. Check settings before restarting.");
         pthread_mutex_unlock(&g_feature_lock);
         return -1;
     }
-    g_runtime_policy = next;
     set_message(message, capacity, on ? "DualSense hand-off enabled" : "DualSense hand-off disabled");
     pthread_mutex_unlock(&g_feature_lock);
     return 0;
@@ -712,16 +700,13 @@ int runtime_feature_set_bridge(int on, char *message, size_t capacity) {
         pthread_mutex_unlock(&g_feature_lock);
         return -1;
     }
-    runtime_policy_t next = g_runtime_policy;
-    next.enable_bridge_probe = on ? 1 : 0;
-    if (persist_runtime_policy(&next) != 0) {
+    if (runtime_policy_update(RUNTIME_BRIDGE, on) != 0) {
         if (on && started_worker) bridge_probe_stop();
-        else if (!on) bridge_probe_start(g_inject_uid);
-        set_message(message, capacity, "Runtime policy could not be saved");
+        set_message(message, capacity, on ? "Bridge policy could not be saved" :
+                    "Bridge stopped, but not saved. Check settings before restarting.");
         pthread_mutex_unlock(&g_feature_lock);
         return -1;
     }
-    g_runtime_policy = next;
     bridge_probe_set_policy(on);
     set_message(message, capacity, on ? (deferred ?
         "Enabled; restart the payload after a user logs in to start the worker" :
@@ -2439,6 +2424,7 @@ int main(void) {
     }
 
     load_runtime_policy(&g_runtime_policy);
+    runtime_policy_set_boot_backend(g_runtime_policy.enable_direct_hid);
     bridge_probe_set_policy(g_runtime_policy.enable_bridge_probe);
     diagnostics_runtime("initializing services",0,kernel_get_fw_version(),&g_runtime_policy);
     diagnostics_webui(0);

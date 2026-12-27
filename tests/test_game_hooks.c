@@ -5,6 +5,7 @@
 #include "sc2_profile.h"
 #include "runtime_policy.h"
 
+#include <assert.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdint.h>
@@ -142,6 +143,27 @@ int main(void) {
         if (fclose(file) != 0) return 1;
         if (game_hooks_set_runtime_enabled(1, message, sizeof(message)) != -1 ||
             !strstr(message, "ENABLE_DIRECT_HID")) return 1;
+        file = fopen(RUNTIME_POLICY_PATH, "w");
+        assert(file);
+        fputs("ENABLE_WEBUI=1\nENABLE_GAME_HOOKS=1\n", file);
+        assert(fclose(file)==0);
+        assert(mkdir(RUNTIME_POLICY_PATH ".tmp",0700)==0);
+        int failed = game_hooks_set_runtime_enabled(0,message,sizeof(message));
+        assert(rmdir(RUNTIME_POLICY_PATH ".tmp")==0);
+        assert(failed < 0 && strstr(message,"not saved"));
+        assert(runtime_policy_load_file(RUNTIME_POLICY_PATH,&policy)==0 && policy.enable_game_hooks);
+        assert(game_hooks_set_runtime_enabled(0,message,sizeof(message))==0);
+        assert(runtime_policy_update(RUNTIME_BRIDGE,1)==0);
+        assert(runtime_policy_update(RUNTIME_HANDOFF,1)==0);
+        assert(runtime_policy_load_file(RUNTIME_POLICY_PATH,&policy)==0);
+        assert(!policy.enable_game_hooks && policy.enable_bridge_probe && policy.enable_ds_handoff);
+        assert(runtime_policy_update(RUNTIME_HOOKS,1)==0);
+        assert(runtime_policy_update(RUNTIME_BRIDGE,0)==0);
+        assert(runtime_policy_load_file(RUNTIME_POLICY_PATH,&policy)==0);
+        assert(policy.enable_game_hooks && !policy.enable_bridge_probe && policy.enable_ds_handoff);
+        runtime_policy_set_boot_backend(1);
+        assert(runtime_policy_update(RUNTIME_BRIDGE,1)<0);
+        runtime_policy_set_boot_backend(0);
         file = fopen(RUNTIME_POLICY_PATH, "w");
         if (!file) return 1;
         fputs("ENABLE_WEBUI=1\n", file);
