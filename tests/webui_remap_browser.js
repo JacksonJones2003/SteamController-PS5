@@ -75,7 +75,7 @@ async (page) => {
         return [cur[key],n.value,quiet].join('/');
       };
       const ok=change('LONG_MS','427')==='450/450/true'&&change('GYRO_STEADINESS','1.25')==='13/1.3/true'&&
-        change('GYRO_STEADINESS','')==='13/1.3/true'&&change('LONG_MS','2100')==='2000/2000/false';
+        change('GYRO_STEADINESS','')==='13/1.3/true'&&change('LONG_MS','2100')==='2000/2000/true';
       cur=previous;render();return ok;
     }),'number blur preserves the Save target after rounding, scaling and clearing, and clamps out-of-range values');
     const visibleSection=(t,id)=>t.evaluate(id=>{
@@ -271,7 +271,7 @@ async (page) => {
   // Separate browser origins mirror the console and phone. The C socket
   // fixture covers real admission; this fixture exercises both UIs and save.
   const phoneUrl='http://192.0.2.10:8765/',pin='53820741',bearer='a'.repeat(64);
-  let enabled=false,paired=false,phoneWrites=0,codeId=0;
+  let enabled=false,paired=false,phoneWrites=0,codeId=0,expireOnSave=false;
   await page.route('**/api/phone*',async route=>{
     const req=route.request(),post=req.method()==='POST';
     if(post){enabled=new URL(req.url()).searchParams.get('on')==='1';paired=false;codeId++}
@@ -335,6 +335,9 @@ async (page) => {
           await route.fulfill({status:401,body:'Code incorrect'});return;
         }
         paired=true;await route.fulfill({body:bearer});return;
+      }
+      if(expireOnSave&&path==='/api/profile'&&req.method()==='POST'){
+        expireOnSave=false;paired=false;
       }
       if(path.startsWith('/api/')&&(!paired||!enabled||req.headers().authorization!==('Bearer '+bearer))){
         await route.fulfill({status:401,body:'Pair the phone on PS5'});return;
@@ -430,6 +433,25 @@ async (page) => {
     await phone.locator('#save').tap();
     await phone.waitForFunction(()=>!isDirty()&&parse(saved).DEADZONE==='21');
     check(phoneWrites===2,'first Save tap after numeric input sends exactly one POST and reads back the new value');
+    // The session expires on the POST itself, before the next status poll.
+    expireOnSave=true;
+    await phone.locator('#n_DEADZONE').fill('24');await phone.locator('#save').tap();
+    await phone.locator('#phonePair[open]').waitFor();
+    await phone.locator('#phonePin').fill(pin);await phone.locator('#phonePairForm button').tap();
+    await phone.waitForFunction(()=>!$('#phonePair').open&&!$('#phonePairForm button').disabled&&!saving);
+    check(phoneWrites===2&&await phone.evaluate(()=>!pendingSave&&!saveUnconfirmed&&isDirty()&&
+      cur.DEADZONE==='24'&&parse(saved).DEADZONE==='21'&&$('#save').textContent==='Save changes'&&
+      $('#checkSave').hidden&&$('#pstate').textContent==='Unsaved changes'),
+      'rejected save followed by pairing keeps the draft and offers an explicit write, never a misleading Check save');
+    await phone.locator('#save').tap();
+    await phone.waitForFunction(()=>!isDirty()&&parse(saved).DEADZONE==='24');
+    check(phoneWrites===3,'only another explicit Save writes the previously rejected draft');
+    await phone.locator('#n_DEADZONE').fill('9');
+    await phone.locator('#n_DEADZONE').fill('99');
+    await phone.locator('#save').tap();
+    await phone.waitForFunction(()=>!isDirty()&&parse(saved).DEADZONE==='40');
+    check(phoneWrites===4&&await phone.locator('#n_DEADZONE').inputValue()==='40',
+      'first Save tap clamps an out-of-range phone value and sends exactly one write');
     paired=false;await phone.reload();
     await phone.locator('#phonePair[open]').waitFor();
     await phone.locator('#phonePin').fill(pin);await phone.locator('#phonePairForm button').tap();
@@ -1042,7 +1064,7 @@ async (page) => {
     check(!route.request().headers().authorization,'tile does not send a bearer credential');
     await new Promise(resolve=>setTimeout(resolve,250));
     const status=body==='INSTALL SCPS50001 ALLOW GLOBAL'?200:exactStatus;
-    const message={500:'Fixture registration failure',409:'TitleDir unavailable',200:'Registration accepted; verify on console'};
+    const message={500:'Fixture registration failure',503:'Registration already in progress.',409:'TitleDir unavailable',200:'Registration accepted; verify on console'};
     await route.fulfill({status,contentType:'text/plain',body:message[status]});
   });
   await page.locator('[data-tab="help"]').click();await page.locator('[data-sec="tile"]').first().click();
@@ -1058,6 +1080,12 @@ async (page) => {
   exactStatus=200;page.once('dialog',dialog=>dialog.accept());await page.locator('#tileInstall').click();
   await page.waitForFunction(()=>document.querySelector('#tileStatus').textContent.includes('verify on console'));
   check(tilePosts.length===2&&tilePosts[1]==='INSTALL SCPS50001','tile retry is explicit');
+
+  exactStatus=503;page.once('dialog',dialog=>dialog.accept());await page.locator('#tileInstall').click();
+  await page.waitForFunction(()=>!$('#tileInstall').disabled);
+  check(tilePosts.length===3&&tilePosts[2]==='INSTALL SCPS50001'&&
+    await page.locator('#tileStatus').textContent()==='Registration already in progress.',
+    'busy installer is reported without a failure claim or global fallback');
 
   exactStatus=409;
   for(const acceptFallback of [false,true]){
@@ -1244,6 +1272,41 @@ async (page) => {
   check((await page.locator('#log').textContent()).includes('filtered log line'),'log viewer renders the sanitized tail');
   await page.unroute('**/api/log*');
 
+  // The status request started before a rename must not roll either label back.
+  {
+    const client=await page.context().newPage(),id='PPSA00211',root='http://127.0.0.1:8765/';
+    const url=root+'api/profile?id='+id;
+    const state={active:id,title:id,active_name:'Old Name',override:id};
+    let hold=false,resume,started;
+    const gate=new Promise(r=>resume=r),waiting=new Promise(r=>started=r);
+    try{
+      await client.request.post(url,{data:'name=Old Name\n'});
+      await client.route('**/api/status',async route=>{
+        const json={...state};
+        if(hold){started();await gate}
+        await route.fulfill({json});
+      });
+      await client.goto(root+'#remap/profile='+id+'/buttons');
+      await client.waitForFunction(()=>!!saved&&!!pollTimer&&editing==='PPSA00211');
+      hold=true;await waiting;
+      await client.evaluate(async()=>{window.prompt=()=>'Racing';await $('#rename').onclick()});
+      check(await client.evaluate(()=>$('#prof').selectedOptions[0].textContent.startsWith('Racing')&&
+        $('#mode').selectedOptions[0].textContent==='Always Racing'),
+        'confirmed rename updates both labels before any fresh poll');
+      state.active_name='Racing';hold=false;resume();
+      await client.waitForFunction(()=>$('#nowBadge').textContent==='Locked: Racing'&&!polling);
+      const revision=await client.evaluate(()=>{setSl('DEADZONE',27);return editorRevision});
+      const renamed=await client.request.post(url,{headers:{'X-Profile-Revision':revision},data:'name=Touring\n'});
+      state.active_name='Touring';state.override='';
+      await client.waitForFunction(()=>$('#nowBadge').textContent.includes('Touring'));
+      check(renamed.ok()&&await client.evaluate(()=>$('#mode').value===''&&
+        $('#mode option[value=PPSA00211]').textContent==='Always Touring'&&
+        $('#prof').selectedOptions[0].textContent.startsWith('Touring')&&isDirty()&&
+        cur.DEADZONE==='27'&&cur.name==='Racing'),
+        'automatic mode reflects an external rename in both selectors without changing the open draft');
+      await client.request.post(root+'api/delete?id='+id,{headers:{'X-Profile-Revision':renamed.headers()['x-profile-revision']}});
+    }finally{resume();await client.close()}
+  }
   let overrideQuery='',applied={active:'default',active_name:'Default',override:'default'};
   await page.route('**/api/status',r=>r.fulfill({json:applied}));
   await page.route('**/api/override*',async route=>{overrideQuery=route.request().url();await route.fulfill({status:200,body:'ok'})});
@@ -1386,6 +1449,24 @@ async (page) => {
           !saveUnconfirmed&&isDirty()&&cur.DEADZONE==='23'&&$('#save').textContent==='Restore profile';
       }finally{window.fetch=original}
     }),'checking an undelivered restore permits another explicit attempt without replay');
+    check(await page.evaluate(async()=>{
+      const original=window.fetch;let posts=0,confirms=0;
+      window.confirm=()=>++confirms===1;
+      window.fetch=async(path,opt={})=>{
+        const res=await original(path,opt);
+        if(path==='/api/profile?id=restoreCopy'&&opt.method==='POST'&&++posts===1){
+          const removed=await original('/api/delete?id=restoreCopy',{method:'POST',
+            headers:{'X-Profile-Revision':res.headers.get('X-Profile-Revision')}});
+          if(!res.ok||!removed.ok)throw Error('restore/delete fixture failed');
+        }
+        return res;
+      };
+      try{
+        return !await saveCurrent()&&saveUnconfirmed&&!await saveCurrent(undefined,true)&&
+          !pendingSave&&editorRevision==='new'&&$('#save').textContent==='Restore profile'&&
+          !await saveCurrent()&&confirms===2&&posts===1&&cur.DEADZONE==='23'&&isDirty();
+      }finally{window.fetch=original;window.confirm=()=>true}
+    }),'deletion after successful Restore returns to conditional creation with fresh consent');
     check(await page.evaluate(async()=>{
       const path='/api/profile?id=restoreCopy';
       const other=await fetchProfile(path,{method:'POST',headers:{'X-Profile-Revision':'new'},body:'DEADZONE=11\n'});

@@ -804,7 +804,10 @@ function dirty(){const d=isDirty();const bar=$("#savebar");bar.classList.toggle(
   $("#reloadSaved").textContent=phoneDeleted?"Open Default":"Reload saved version";
   $("#save").disabled=saving||phoneDeleted;
   $("#del").disabled=deleted||editing==="default";
-  $("#save").textContent=phoneDeleted?"Deleted":saveUnconfirmed?"Check save":deleted?"Restore profile":"Save changes";
+  const save=$("#save"),action=phoneDeleted?"Deleted":saveUnconfirmed?"Check save":deleted?"Restore profile":"Save changes";
+  if(save.textContent!==action)save.textContent=action;
+  save.toggleAttribute("data-check",saveUnconfirmed);
+  $("#guardSave").toggleAttribute("data-check",saveUnconfirmed);
   $("#guardSave").textContent=saveUnconfirmed?"Check save":deleted?"Restore profile":"Save";
   const s=$("#pstate");
   s.textContent=!saved?($("#loadError").hidden?"Loading…":"Not loaded"):saveUnconfirmed?"Save not confirmed":
@@ -1175,7 +1178,8 @@ function buildSliders(){$$("[data-sl]").forEach(el=>{const k=el.dataset.sl,s=SL[
   el.className="opt sl "+el.className;el.innerHTML=`<div class="slh"><span class="lbl">${el.innerHTML}</span><span class="numbox">${s.pre?unit:""}<input type="number" id="n_${k}" class="num" min="${s.min/sc}" max="${s.max/sc}" step="${st/sc}" inputmode="decimal" aria-label="${esc(lab)}">${s.pre?"":unit}</span></div><input type="range" id="r_${k}" min="${s.min}" max="${s.max}" step="${st}" aria-label="${esc(lab)} slider"><small class="hint" id="h_${k}"></small>`;
   const r=$("#r_"+k),n=$("#n_"+k);
   r.oninput=()=>setSl(k,+r.value,"r");
-  n.oninput=()=>{const v=+n.value*sc;if(n.value!==""&&isFinite(v)&&v>=s.min&&v<=s.max)setSl(k,v,"n")};
+  // Clamp the draft now, leaving the typed digits alone until blur.
+  n.oninput=()=>{const v=+n.value*sc;if(n.value!==""&&isFinite(v))setSl(k,v,"n")};
   n.onchange=()=>{
     const raw=+n.value*sc,current=slVal(k);
     const v=n.value===""||!isFinite(raw)?current:sliderStep(k,raw);
@@ -1344,14 +1348,14 @@ async function canLeaveProfile(){
     const dialog=$("#profileGuard");
     guardPromise=new Promise(resolve=>{
       const finish=choice=>{dialog.close();resolve(choice)};
-      $("#guardSave").onclick=()=>finish("save");
+      $("#guardSave").onclick=()=>finish($("#guardSave").hasAttribute("data-check")?"check":"save");
       $("#guardDiscard").onclick=()=>finish("discard");
       $("#guardCancel").onclick=()=>finish("cancel");
       dialog.oncancel=e=>{e.preventDefault();finish("cancel")};
       dialog.showModal();
     }).then(async choice=>{
       if(choice==="discard")return true;
-      return choice==="save"&&await saveCurrent()&&!isDirty();
+      return (choice==="save"||choice==="check")&&await saveCurrent(undefined,choice==="check")&&!isDirty();
     })
       .finally(()=>{guardPromise=null});
   }
@@ -1535,20 +1539,31 @@ function paintMode(){
   const select=$("#mode"),id=status.override||"";
   let missing=select.querySelector("option[data-missing]");
   if(missing&&missing.value!==id){missing.remove();missing=null}
+  const active=status.active,name=typeof status.active_name==="string"&&status.active_name;
   let repair=false;
   if(id){
     let option=[...select.options].find(o=>o.value===id);
     if(!option){
       option=new Option("",id);option.dataset.missing="";select.add(option);
     }
-    const active=status.active===id&&!status.lock_fallback;
-    const name=active&&typeof status.active_name==="string"&&status.active_name;
-    const absent=option.hasAttribute("data-missing");
-    if(absent||name){
-      const label=active?"Always "+(name||id):"Unavailable: "+id;
+    if(option.hasAttribute("data-missing")){
+      const label=active===id&&!status.lock_fallback?"Always "+(name||id):"Unavailable: "+id;
       if(option.textContent!==label)option.textContent=label;
-      repair=absent||profiles.find(p=>p.id===id)?.name!==name;
+      repair=true;
     }
+  }
+  // An external rename also changes the active profile in automatic mode.
+  // Update labels only. The draft and its revision belong to the editor.
+  const entry=active&&profiles.find(p=>p.id===active);
+  if(active&&name&&!status.lock_fallback&&entry?.name!==name){
+    if(entry)entry.name=name;
+    if(active===editing&&entry)$("#saveName").textContent=name;
+    const use=[...select.options].find(o=>o.value===active);
+    const edit=[...$("#prof").options].find(o=>o.value===active);
+    const label=plabel({id:active,name});
+    if(use&&use.textContent!=="Always "+name)use.textContent="Always "+name;
+    if(edit&&edit.textContent!==label)edit.textContent=label;
+    repair=true;
   }
   if(select.value!==id)select.value=id;
   return repair;
@@ -1618,6 +1633,9 @@ function saveCurrent(renameTo,checkOnly=false){
           // an unverified successful write needs a read-only retry.
           if(e.status&&pendingSave===attempt){
             pendingSave=null;saveUnconfirmed=false;
+            // A 401 already advanced phoneSession. The outer error handler
+            // will ignore that response, but this draft still needs its actions.
+            if(editing===id&&ticket===editorGeneration)dirty();
           }
           if(phoneClient&&e.status===404&&session===phoneSession){
             // Older servers can conflate an open failure with absence.
@@ -1646,6 +1664,11 @@ function saveCurrent(renameTo,checkOnly=false){
         throw Object.assign(new Error("Profile changed during save"),{status:409});
       }
       const canonical=read.profile,applied=fmt(canonical);
+      if(status.active===id&&canonical.name&&status.active_name!==canonical.name){
+        // A poll started before the confirmed rename cannot override it.
+        status.active_name=canonical.name;
+        renderNow();refreshControls();
+      }
       if(editing===id&&ticket===editorGeneration){
         editorRevision=read.revision;
         if(fmt(cur)===submitted)cur=canonical;
@@ -1657,10 +1680,10 @@ function saveCurrent(renameTo,checkOnly=false){
       return true;
     }catch(e){
       if(session!==phoneSession||editing!==id||ticket!==editorGeneration||markPhoneDeletion(id,e))return false;
-      // A checked, absent create has no old revision to compare. Release
-      // only this attempt. A later explicit Restore still requires "new".
-      if(checkOnly&&e.status===404&&pendingSave?.prior==="new"&&!pendingSave.written){
-        pendingSave=null;saveUnconfirmed=false;$("#conflict").hidden=true;dirty();
+      // The restored file may have been deleted again after a successful
+      // POST. Only an explicit check can rearm conditional creation.
+      if(checkOnly&&e.status===404&&pendingSave?.prior==="new"){
+        editorRevision="new";pendingSave=null;saveUnconfirmed=false;$("#conflict").hidden=true;dirty();
         toast("Profile is still missing. Use Restore profile to try again.");
         return false;
       }
@@ -1677,7 +1700,7 @@ function saveCurrent(renameTo,checkOnly=false){
   return savePromise;
 }
 $("#checkSave").onclick=()=>saveCurrent(undefined,true);
-$("#save").onclick=()=>saveCurrent();
+$("#save").onclick=()=>saveCurrent(undefined,$("#save").hasAttribute("data-check"));
 $("#revert").onclick=async()=>{
   if(!saved||saving)return;
   if(!$("#conflict").hidden){$("#reloadSaved").click();return}
@@ -2034,7 +2057,7 @@ $("#tileInstall").onclick=async()=>{
     }
     $("#tileStatus").textContent=message;
   }
-  catch(error){$("#tileStatus").textContent=error.status?"Tile request failed: "+error.message:
+  catch(error){$("#tileStatus").textContent=error.status===503?error.message:error.status?"Tile request failed: "+error.message:
     "Registration not confirmed. Check PS5 Media before retrying."}
   finally{button.disabled=false}
 };
