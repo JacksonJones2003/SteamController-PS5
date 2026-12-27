@@ -312,8 +312,19 @@ int main(void) {
     CHECK(sc2_store_update("default",update_button,(void*)(intptr_t)IN_A) == SC2_STORE_INVALID);
     CHECK(sc2_store_recover_default(1) == SC2_STORE_CONFLICT);
     CHECK(access(SC2_DIR "/default.ini.recovery.0", F_OK) == -1 && errno == ENOENT);
+    fail_replace=1;
+    for(unsigned i=0;i<16;++i)
+        CHECK(sc2_store_recover_default(0) == SC2_STORE_IO_ERROR);
+    fail_replace=0;
     CHECK(sc2_store_recover_default(0) == SC2_DEFAULT_RECOVERED);
+    CHECK(access(SC2_DIR "/default.ini.recovery.1", F_OK) == -1 && errno == ENOENT);
     CHECK(sc2_store_load("default", &loaded) == 0 && !memcmp(&original,&loaded,sizeof(original)));
+    file=fopen(SC2_DIR "/default.ini","w"); CHECK(file != NULL);
+    CHECK(fputs("second broken version\n",file) >= 0 && fclose(file) == 0);
+    CHECK(sc2_store_recover_default(0) == SC2_DEFAULT_RECOVERED);
+    file=fopen(SC2_DIR "/default.ini.recovery.1","r"); CHECK(file != NULL);
+    CHECK(fgets(buf,sizeof(buf),file) && !strcmp(buf,"second broken version\n"));
+    CHECK(fclose(file) == 0);
     file=fopen(SC2_DIR "/default.ini.recovery.0","r"); CHECK(file != NULL);
     CHECK(fgets(buf,sizeof(buf),file) && !strcmp(buf,"broken historical bytes\n"));
     CHECK(fclose(file) == 0);

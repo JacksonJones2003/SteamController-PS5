@@ -1,4 +1,7 @@
+#define _DARWIN_C_SOURCE
+#define _POSIX_C_SOURCE 200809L
 #include "sc2_binding.h"
+#include "runtime_control.h"
 #include "sc2_profile.h"
 #include "game_list.h"
 #include "gc_types.h"
@@ -8,6 +11,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 static pthread_mutex_t gate_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t gate_cond = PTHREAD_COND_INITIALIZER;
@@ -221,6 +226,30 @@ int main(void) {
     CHECK(!sc2_select_snapshot(title,selected,override_id,applied,sizeof(applied)));
     CHECK(!strcmp(applied,old_profile.name));
     sc2_notify_fn=NULL;
+
+    /* No parent for the relative test store at startup. Restore storage
+     * and save a game profile without starting the watcher a second time. */
+    sc2_select_override("");
+    char sandbox[]="build/start-XXXXXX";
+    CHECK(mkdtemp(sandbox) && !chdir(sandbox));
+    running_app=7; title_error=0;
+    sc2_select_start();
+    CHECK(!mkdir("build",0700));
+    CHECK(sc2_store_recover_default(1)==SC2_DEFAULT_CREATED);
+    CHECK(!sc2_store_save("PPSA00007",&new_profile));
+    sc2_select_reload();
+    for(unsigned i=0;i<150;++i) {
+        sc2_select_status(title,selected,override_id);
+        if(!strcmp(selected,"PPSA00007")) break;
+        runtime_sleep_ms(20);
+    }
+    runtime_request_stop();
+    CHECK(!sc2_select_stop());
+    CHECK(!strcmp(title,"PPSA00007") && !strcmp(selected,title) && !override_id[0]);
+    sc2_active_get(&active);
+    CHECK(!strcmp(active.name,new_profile.name));
+    CHECK(!sc2_store_delete("PPSA00007") && !unlink(SC2_DIR "/default.ini"));
+    CHECK(!rmdir(SC2_DIR) && !rmdir("build") && !chdir("../..") && !rmdir(sandbox));
     printf("Steam profile selection concurrency: %d checks passed\n", checks);
     return 0;
 }

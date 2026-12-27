@@ -572,17 +572,24 @@ int sc2_store_recover_default(int create_only) {
         if(dir>=0){
             int fd=private_regular_open(dir,"default.ini");
             if (fd >= 0) {
-                close(fd);
-                for (unsigned i=0; i<16; ++i) {
+                struct stat source;
+                int identified=fstat(fd,&source)==0;
+                for (unsigned i=0; identified && i<16; ++i) {
                     char backup[64];
                     snprintf(backup,sizeof(backup),"default.ini.recovery.%u",i);
-                    if (linkat(dir,"default.ini",dir,backup,0)==0) {
-                        sc2_profile_default(&fresh);
-                        if (!store_save_locked("default",&fresh)) result = SC2_DEFAULT_RECOVERED;
-                        break;
+                    if (linkat(dir,"default.ini",dir,backup,0)!=0) {
+                        if (errno!=EEXIST) break;
+                        /* A failed replacement may already have preserved
+                         * this exact file. Never recycle a different backup. */
+                        struct stat previous;
+                        if (fstatat(dir,backup,&previous,AT_SYMLINK_NOFOLLOW)!=0 ||
+                            previous.st_dev!=source.st_dev || previous.st_ino!=source.st_ino) continue;
                     }
-                    if (errno!=EEXIST) break;
+                    sc2_profile_default(&fresh);
+                    if (!store_save_locked("default",&fresh)) result = SC2_DEFAULT_RECOVERED;
+                    break;
                 }
+                close(fd);
             }
             close(dir);
         }
@@ -934,9 +941,8 @@ static void *watch_thread(void *arg) {
 }
 
 void sc2_select_start(void) {
-    int dir = profile_directory();
-    if (dir < 0) return;
-    close(dir);
+    /* Load validates the directory. A temporary storage failure must not
+     * disable title tracking after the user recovers the store in WebUI. */
     sc2_profile_t p;
     int loaded = sc2_store_load("default", &p);
     if (loaded != 0) {
@@ -945,7 +951,7 @@ void sc2_select_start(void) {
          * genuinely absent default. apply_selection uses safe defaults. */
         if (loaded == SC2_STORE_NOT_FOUND) {
             if (sc2_store_save("default", &p) != 0) LOG("sc2: default profile save failed\n");
-        } else LOG("sc2: invalid default profile retained; using defaults\n");
+        } else LOG("sc2: default profile invalid or unavailable; using defaults\n");
     }
     apply_selection(1);
     int r = pthread_create(&g_watch_thread, NULL, watch_thread, NULL);
