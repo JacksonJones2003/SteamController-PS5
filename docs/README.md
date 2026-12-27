@@ -1,5 +1,7 @@
 # Documentation
 
+[1.6.9 repeat audit (Russian)](development/RELEASE_AUDIT_1.6.9.md) compares F158–F176 with 1.6.8 and records nine host findings and one observation.
+
 The [v1.6.9-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.9-experimental) prerelease includes the fixes from the [v1.6.8 follow-up audit (Russian)](development/RELEASE_AUDIT_1.6.8.md) covering F158–F165 and the [console and mobile WebUI review (Russian)](development/WEBUI_AUDIT_1.6.8.md) covering F166–F176. See the [changelog](../CHANGELOG.md) for user-facing changes and [release evidence](development/DEV_RELEASE.md) for verified downloads. Physical PS5 behavior remains unverified.
 
 Earlier reports include the [v1.6.7 follow-up audit (Russian)](development/RELEASE_AUDIT_1.6.7.md), the [v1.6.6 regression audit (Russian)](development/RELEASE_AUDIT_1.6.6.md), the [earlier release audit (Russian)](development/RELEASE_AUDIT_2026-12-27.md) and the [Issue #12 audit](development/ISSUE12_REGRESSION_AUDIT_2026-12-01.md).

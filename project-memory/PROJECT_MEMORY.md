@@ -1,5 +1,9 @@
 # Project memory — current continuation entry
 
+## 2026-12-27 — repeat audit of v1.6.9-experimental
+
+[Audit with source lines](../docs/development/RELEASE_AUDIT_1.6.9.md) · [Test record](TEST_LOG.md#recheck-169). Reviewed tag ce91470 against 4a432a4. F177–F185 open, F186 an observation. No product, release or hardware changes. If fixes are requested, start with failing Auto interleaving and lost save confirmation tests in `tests/test_usb_helpers.c` and `tests/webui_remap_browser.js`. Run `make -C tests build/test_usb_helpers && tests/build/test_usb_helpers` and `python3 payload/gen_html.py && bash scripts/run_webui_browser.sh` in separate clones. Keep PS5 tests on hold.
+
 ## 2026-12-27 — v1.6.9-experimental published
 
 GitHub published [v1.6.9-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.9-experimental) at 2026-12-27T11:16:03Z from `ce91470d3961132165224712ca805ffb643ddfe1` through [DEV workflow 52099871550](https://github.com/MNeroba/SteamController-PS5/actions/runs/52099871550). The tag resolves to that commit. All seven downloads match their GitHub digests. The single ELF is 2,355,360 bytes with SHA-256 `c0947be593ded3cd46c56fbd3734fe6d46c210b8e9e4bf6e2c44d4567e9c8952`. The checksum file, Payload Manager metadata, embedded version and source SHA match.
