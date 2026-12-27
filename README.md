@@ -31,6 +31,12 @@ One native payload takes input from one **Steam Controller 2026** over USB-C or 
 
 **Game feedback** uses classic PS4-style rumble automatically when the virtual pad exposes it. PS5-native haptics use opt-in experimental game hooks, which are off by default. Trigger effects can translate into vibration. Use **Vibration test** to check feedback from the controller itself. [Feedback and setup details](docs/development/LOADING.md#safe-defaults-and-in-game-feedback)
 
+### Changes in v1.6.11-experimental
+
+The editor keeps your draft if someone changes a copy before it opens. After a phone reconnects, a delayed response cannot undo a confirmed save in the editor. Rotating the phone keeps the selected section in view.
+
+Vibration stops now take priority when USB channels change. Short pause and resume signals can wait up to 200 ms for their first send attempt before their duration starts. [Full changelog](CHANGELOG.md#v1611-experimental)
+
 ## Visual remapping
 
 Pick a Steam input, choose one or more DualSense outputs, then confirm the assignment. The rear views put the bumpers, triggers and Steam rear buttons on the same screen. Physical **L is on the right** and **R on the left** in those views.
@@ -59,6 +65,8 @@ With your PS5 and phone on the same trusted home network, open **On phone → En
 The screenshot uses an example address and PIN. Use the values shown on your PS5.
 
 Phone access starts off, lasts up to one hour and can be ended from **On phone → Turn off**. The code is valid for five minutes and one use. Phone access uses local HTTP and is limited to existing profile edits. [Phone setup and limits](docs/development/LOADING.md#edit-from-your-phone)
+
+If the connection drops during a save, choose **Check save**. The editor checks what was stored and leaves newer changes open. Choose **Save changes** again to save those edits. If the profile was deleted on the console, choose **Export draft** before **Open Default** to keep a local copy.
 
 For troubleshooting, open **Settings & help → Diagnostics** to copy or download a report with build, USB and virtual-controller status. If the Media tile is absent, type `http://127.0.0.1:8090/` in an available PS5 browser while the payload is running. The app log files are `/data/ghostpad/gc_status.log` and `/data/ghostpad/gc_status.log.prev`; retrieve them with the console file-transfer tool already in use if the WebUI is unavailable. Review logs before sharing. [Report a problem](.github/ISSUE_TEMPLATE/bug_report.yml)
 

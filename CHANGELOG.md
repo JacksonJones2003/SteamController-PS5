@@ -2,6 +2,25 @@
 
 DEV entries describe software and build verification. They do not establish physical PS5 compatibility. The dev.1–dev.9 and v1.0.0-experimental.1/.2 GitHub releases and tags were removed during the 1.0.0 Experimental consolidation; the entries below remain historical records and their assets are archived outside the repository.
 
+## v1.6.11-experimental
+
+2026-12-27 · Experimental release following the v1.6.10 audit. Physical PS5 testing remains pending.
+
+### Bug Fixes
+
+- A delayed response after reconnecting a phone can no longer replace a newer, confirmed save.
+- If another editor changes a profile copy before it opens, the original draft stays open with a warning.
+- After a lost save reply, saving, renaming or leaving the editor checks the previous write first. Newer edits stay in the draft.
+- If a profile disappears while your phone is disconnected, you can export the draft or open Default. The editor marks the profile as deleted and blocks writes to it.
+- Profile locking now waits for fresh console status before reporting success. An active profile missing from the local list keeps its name while the list refreshes.
+- Rotating a phone or reloading during a scroll keeps the selected settings section in view.
+- Switching USB vibration channels preserves a pending stop even when a new level arrives in the same input cycle.
+- The vibration log now distinguishes a successful fallback transfer from a stop that still needs confirmation on another channel.
+
+### New Features / Improvements
+
+- Pause, resume and vibration-test signals can wait up to 200 ms to start. Their duration begins with the first send attempt. Cancelled or expired signals are dropped.
+
 ## v1.6.10-experimental
 
 2026-12-27 · Experimental release following the v1.6.9 audit. Physical PS5 testing remains pending.

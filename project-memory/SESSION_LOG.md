@@ -1762,3 +1762,7 @@ Compared intact release tags in isolated copies and checked upstream source pins
 ## 2026-12-27 — F187–F196 implementation
 
 a67faf9 preserves cross-route zeros and separates dispatch timing from notification duration. 0ad278e resets the fake after each USB boundary test. e60da64 protects editor operations, lock status and scroll position. [Test evidence and negative runs](TEST_LOG.md#fix-187-196). Next offline check after WebUI changes is `python3 payload/gen_html.py && bash scripts/run_webui_browser.sh`. No deployment or remote changes.
+
+## 2026-12-27 UTC — v1.6.11-experimental preparation
+
+Owner requested README and changelog updates and publication after successful CI. Include F187–F196, use the tested main SHA and manual DEV workflow, then verify every asset before switching download links. No physical tests.
