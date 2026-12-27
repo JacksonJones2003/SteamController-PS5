@@ -1,5 +1,9 @@
 # Third-party code and asset provenance
 
+## 2026-12-27 — F208–F217 comparison
+
+[Reviewed revisions, file paths and line ranges](development/RELEASE_AUDIT_1.6.12.md#сравнение-с-другими-проектами-на-github). PuckbridgePS5 keeps title tracking separate from Default setup. LibrePadPS5 guards pending operations. SWR discards superseded reads and React avoids unnecessary number input changes. We implemented these ideas in the existing watcher, HTTP dispatcher and editor. The listener preference, file identity check and pause check are project-specific. No third-party code or assets imported.
+
 This file is a **living register**, not evidence that code has already been copied. Codex must fill exact reviewed revision, origin path, license, copyright lines and modifications **before** importing or modifying third-party code.
 
 ## 2026-12-27 — F139–F149 comparison

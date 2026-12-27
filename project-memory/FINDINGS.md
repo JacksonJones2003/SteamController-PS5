@@ -410,3 +410,7 @@ VERIFIED_HOST_TEST at 1aa2b04. Missing Default can be explicitly created on the 
 | F215 | P2 | Both | Out-of-range input loses the first WebKit Save tap during clamping. |
 | F216 | P3 | Both | Automatic mode leaves both selectors stale after an external active profile rename. |
 | F217 | P2 | Both | A late nonzero sample from an in-flight classic read can displace pause feedback. |
+
+## 2026-12-27 — closure evidence for F208–F217
+
+VERIFIED_CODE and VERIFIED_HOST_TEST at `28e7a462d2c9af0eda5234fdac852f5a5887b93f`. [Before and after](../docs/development/RELEASE_AUDIT_1.6.12.md) · [test record](TEST_LOG.md#fix-208-217). F210 required another confirmation before a slow installation finished. F211 is a defensive change for reordered addresses, with PS5 prevalence unknown. F217 records a specific completion order on the host. No new hardware claim.

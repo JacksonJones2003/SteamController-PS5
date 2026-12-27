@@ -473,3 +473,7 @@ F204–F207 closed locally by 66f3f9d and 1aa2b04. [Checks](TEST_LOG.md#fix-204-
 ## 2026-12-27 UTC — v1.6.12 audit
 
 Open [F208–F217](../docs/development/RELEASE_AUDIT_1.6.12.md). F208 and F213 are first priority. F210 requires a second explicit confirmation during slow registration. F211 depends on multiple eligible interfaces. No P0 identified in the exercised scope. Console and physical phone tests remain NOT_RUN.
+
+## 2026-12-27 UTC — F208–F217 resolved in source
+
+[Resolution matrix](../docs/development/RELEASE_AUDIT_1.6.12.md) · [host and build evidence](TEST_LOG.md#fix-208-217). No outstanding blocker from these ten cases. F211 depends on multiple usable interfaces. Console and physical phone tests remain NOT_RUN.

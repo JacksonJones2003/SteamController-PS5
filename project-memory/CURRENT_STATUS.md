@@ -1,6 +1,6 @@
-# Current — published v1.6.12-experimental (2026-12-27)
+# Current — local fixes after v1.6.12-experimental (2026-12-27)
 
-[v1.6.12 audit](../docs/development/RELEASE_AUDIT_1.6.12.md) on 24fd7fef31e13db1d49a8678d3ca729ea6af8e1f. F208–F217 open. Start with F208 (phone action label after HTTP 401) and F213 (title watcher absent after storage recovery). [Reproduction and evidence](TEST_LOG.md#recheck-1612). For the next fix, add the tap.js expiry case to tests/webui_remap_browser.js and run `python3 payload/gen_html.py && bash scripts/run_webui_browser.sh` before editing the page. Physical console testing remains on hold.
+[F208–F217](../docs/development/RELEASE_AUDIT_1.6.12.md) resolved through `28e7a462d2c9af0eda5234fdac852f5a5887b93f`. [Baseline](TEST_LOG.md#recheck-1612) and [results](TEST_LOG.md#fix-208-217). F210 needs a second manual confirmation and F211 was exercised with two synthetic interfaces. Hardware tests remain on hold. Next, prepare the requested cumulative v1.7.0-experimental and validate `python3 scripts/check_changelog.py --version v1.7.0-experimental` before the DEV gates.
 
 GitHub published [v1.6.12-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.12-experimental) at 2026-12-27T13:25:50Z from `24fd7fef31e13db1d49a8678d3ca729ea6af8e1f` through [DEV workflow 52114879775](https://github.com/MNeroba/SteamController-PS5/actions/runs/52114879775). The tag resolves to that commit. All seven downloads match their GitHub digests. The single ELF is 2,374,216 bytes with SHA-256 `67c24c371215c050cdff08157bf71b71ced187795db0338f05b7b79e71e123af`. The checksum file, Payload Manager metadata, embedded version and source SHA match.
 

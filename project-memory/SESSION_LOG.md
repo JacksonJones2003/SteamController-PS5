@@ -1794,3 +1794,7 @@ GitHub published [v1.6.12-experimental](https://github.com/MNeroba/SteamControll
 ## 2026-12-27 UTC — Recheck 1.6.12
 
 Compared both tagged source trees and pinned GitHub references, reran normal and sanitizer host suites, Chromium and isolated WebKit/C reproductions. [Audit](../docs/development/RELEASE_AUDIT_1.6.12.md) and [evidence](TEST_LOG.md#recheck-1612). F208–F217 recorded. Next regression should cover the action shown after a rejected save and re-pair. No runtime edits, deployment or publication.
+
+## 2026-12-27 UTC — F208–F217
+
+Confirmed reported scenarios against the released source and compared pinned projects. Committed storage recovery (569feb1), pause feedback (7054686), phone listener selection (80dc2c7), installation admission (d84d384) and WebUI regressions (28e7a46). [Evidence](TEST_LOG.md#fix-208-217). No console access.
