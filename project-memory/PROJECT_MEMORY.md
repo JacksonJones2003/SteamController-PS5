@@ -1,5 +1,11 @@
 # Project memory — current continuation entry
 
+## 2026-12-27 — v1.6.10-experimental published
+
+GitHub published [v1.6.10-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.10-experimental) at 2026-12-27T11:48:05Z from `f35d54558bd93739a460431949f810d9e80325f4` through [DEV workflow 52103516697](https://github.com/MNeroba/SteamController-PS5/actions/runs/52103516697). The tag resolves to that commit. All seven downloads match their GitHub digests. The single ELF is 2,356,656 bytes with SHA-256 `2a5d6a9047d6335a25a6852b0cd37c31a76b5d28a6de3dbdf7f1b3fb9ac303c3`. The checksum file, Payload Manager metadata, embedded version and source SHA match.
+
+F177–F186 are included. For the next source change, run `make -C tests clean test && make -C tests sanitize && python3 payload/gen_html.py && bash scripts/run_webui_browser.sh`. Keep physical console testing on hold.
+
 ## 2026-12-27 — F177–F186 local follow-up
 
 [Resolution matrix](../docs/development/RELEASE_AUDIT_1.6.9.md) · [Verification](TEST_LOG.md#fix-177-186). F177–F185 resolved in local source and F186 paced after repeated dual failures through e144f7e. Earlier open items describe the released 1.6.9 tag. For additional changes in `payload/sc2_haptics.c` run `make -C tests build/test_usb_helpers && tests/build/test_usb_helpers`. For `payload/web/index.html` run `python3 payload/gen_html.py && bash scripts/run_webui_browser.sh` separately from host clean builds. Physical verification remains on hold. No new release or push.

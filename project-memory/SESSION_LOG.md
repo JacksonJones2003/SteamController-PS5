@@ -1750,3 +1750,7 @@ Local commits 5fd2510 for F177/F178/F186 and provenance, be3b5db for F183, b1c0a
 ## 2026-12-27 UTC — v1.6.10-experimental preparation
 
 Owner requested an experimental GitHub prerelease after CI. Include F177–F186, update payload version, metadata, loading guide, DEV default and changelog. Require green push checks on the selected main SHA, manual DEV gates and downloaded asset verification. Physical tests remain on hold.
+
+## 2026-12-27 UTC — v1.6.10-experimental published
+
+GitHub published [v1.6.10-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.10-experimental) at 2026-12-27T11:48:05Z from `f35d54558bd93739a460431949f810d9e80325f4` through [DEV workflow 52103516697](https://github.com/MNeroba/SteamController-PS5/actions/runs/52103516697). The tag resolves to that commit. All seven downloads match their GitHub digests. The single ELF is 2,356,656 bytes with SHA-256 `2a5d6a9047d6335a25a6852b0cd37c31a76b5d28a6de3dbdf7f1b3fb9ac303c3`. The checksum file, Payload Manager metadata, embedded version and source SHA match. F177–F186 included. Physical testing NOT_RUN. Updated verified download links after publication.
