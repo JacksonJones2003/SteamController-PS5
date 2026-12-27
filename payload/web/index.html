@@ -757,10 +757,10 @@ function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");cl
 async function authorizedFetch(path,opt={}){
   if(!phoneClient)return fetch(path,opt);
   const headers=new Headers(opt.headers);
-  const token=phoneToken;
+  const token=phoneToken,session=phoneSession;
   if(token)headers.set("Authorization","Bearer "+token);
   const response=await fetch(path,{...opt,headers});
-  if(response.status===401&&token&&token===phoneToken)showPhonePair("Phone access expired. Request a new code on the PS5.");
+  if(response.status===401&&token&&session===phoneSession)showPhonePair("Phone access expired. Request a new code on the PS5.");
   return response;
 }
 async function api(path,opt={}){
@@ -810,12 +810,12 @@ const sstore=(k,v)=>{try{sessionStorage.setItem(k,v)}catch(e){}}, srecall=k=>{tr
 
 /* Phone enrollment is separate from the console's loopback session. */
 const phoneClient=!["localhost","127.0.0.1"].includes(location.hostname);
-let phoneToken=phoneClient?srecall("pb.phone")||"":"";
+let phoneSession=0,phoneToken=phoneClient?srecall("pb.phone")||"":"";
 document.body.classList.toggle("phone-client",phoneClient);
 $("#phoneOpen").hidden=phoneClient;
 if(phoneClient)$("#sec-buttons small").textContent="Tap a button on the diagram or choose it from All button assignments.";
 function showPhonePair(message=""){
-  phoneToken="";sstore("pb.phone","");
+  ++phoneSession;phoneToken="";sstore("pb.phone","");
   $("#phonePairNote").textContent=message;
   const dialog=$("#phonePair");
   if(!dialog.open)dialog.showModal();
@@ -830,7 +830,7 @@ $("#phonePairForm").onsubmit=async event=>{
   try{
     const token=await timedApi("/api/phone/pair",{method:"POST",body:input.value.replace(" ","")});
     if(!/^[a-f0-9]{64}$/.test(token))throw new Error("Invalid pairing response");
-    phoneToken=token;sstore("pb.phone",token);input.value="";
+    ++phoneSession;phoneToken=token;sstore("pb.phone",token);input.value="";
     $("#phonePair").close();
     // Expiry can interrupt startup before a single profile has loaded.
     if(!saved)await startPortal();
@@ -937,6 +937,10 @@ addEventListener("resize",()=>{
   layoutWidth=innerWidth;
   const page=tab,id=sec[tab];
   cancelAnimationFrame(resizeFrame);
+  resizeFrame=0;
+  // Buttons is also highlighted above the first section, at the profile
+  // selector. Preserve that position unless navigating to a real target.
+  if(scrollY===0&&!targetY){saveScroll();return}
   resizeFrame=requestAnimationFrame(()=>{
     resizeFrame=0;
     if(page===tab&&id===sec[tab]&&id){measure();goSec(id,true)}
@@ -1016,7 +1020,7 @@ function saveScroll(){
 function restoreScroll(){
   const entry=scrolls[tab],section=sections().find(el=>el.dataset.sec===sec[tab]);
   const same=entry&&entry.width===innerWidth&&entry.height===innerHeight&&entry.section===sec[tab];
-  if(section&&!same){goSec(sec[tab],true);return}
+  if(section&&!same&&!(entry?.y===0&&entry.section===sec[tab])){goSec(sec[tab],true);return}
   positionPage(same?entry.y:0);
   if(!section)trackSec();
 }
@@ -1356,14 +1360,24 @@ function markPhoneDeletion(id,error){
 async function rejoinEditor(){
   // Pairing can finish while a previous draft or its binding sheet is open.
   // Refresh the library even if the previously selected ID has disappeared.
-  const ticket=++navigationGeneration,id=editing,stamp=draftStamp(),token=phoneToken;
+  const ticket=++navigationGeneration,id=editing,stamp=draftStamp(),session=phoneSession;
   // A completed save may leave the text unchanged while advancing the
   // revision. Invalidate both stale successes and stale failures.
   const generation=writeGeneration;
-  const current=()=>ticket===navigationGeneration&&id===editing&&token===phoneToken&&
+  const current=()=>ticket===navigationGeneration&&id===editing&&session===phoneSession&&
     generation===writeGeneration&&!saving;
   const list=refreshList();
-  if(saving)return list;
+  if(saving){
+    // Revalidate after the previous session settles. Do not block pairing
+    // on a delayed response, and never replay a write on the new session.
+    savePromise.then(()=>{
+      if(!current())return;
+      if(pendingSave)return saveCurrent(undefined,true);
+      return rejoinEditor();
+    });
+    return list;
+  }
+  if(pendingSave){await saveCurrent(undefined,true);return list}
   try{
     const read=await fetchProfile("/api/profile?id="+encodeURIComponent(id),{cache:"no-store"});
     if(!current())return;
@@ -1491,16 +1505,23 @@ function paintMode(){
   const select=$("#mode"),id=status.override||"";
   let missing=select.querySelector("option[data-missing]");
   if(missing&&missing.value!==id){missing.remove();missing=null}
+  let repair=false;
   if(id){
-    if(![...select.options].some(o=>o.value===id)){
-      missing=new Option("",id);missing.dataset.missing="";select.add(missing);
+    let option=[...select.options].find(o=>o.value===id);
+    if(!option){
+      option=new Option("",id);option.dataset.missing="";select.add(option);
     }
-    if(missing){
-      const active=status.active===id&&!status.lock_fallback;
-      missing.textContent=active?"Always "+(status.active_name||id):"Unavailable: "+id;
+    const active=status.active===id&&!status.lock_fallback;
+    const name=active&&typeof status.active_name==="string"&&status.active_name;
+    const absent=option.hasAttribute("data-missing");
+    if(absent||name){
+      const label=active?"Always "+(name||id):"Unavailable: "+id;
+      if(option.textContent!==label)option.textContent=label;
+      repair=absent||profiles.find(p=>p.id===id)?.name!==name;
     }
   }
   if(select.value!==id)select.value=id;
+  return repair;
 }
 function confirmMode(){
   if(pendingMode===null)return;
@@ -1545,12 +1566,12 @@ function saveCurrent(renameTo,checkOnly=false){
   if(checkOnly&&(!pendingSave||pendingSave.id!==editing||pendingSave.ticket!==editorGeneration))return false;
   if(!checkOnly&&editorRevision==="new"&&!confirm(`Restore deleted profile "${editing}" from this local draft?`))return false;
   if(renameTo!==undefined)cur.name=renameTo;
-  const id=editing,ticket=editorGeneration;
+  const id=editing,ticket=editorGeneration,session=phoneSession;
   ++writeGeneration;
   saving=true;$("#checkSave").disabled=$("#save").disabled=$("#revert").disabled=true;
   savePromise=Promise.resolve().then(async()=>{
+    const path="/api/profile?id="+encodeURIComponent(id);
     try{
-      const path="/api/profile?id="+encodeURIComponent(id);
       if(!checkOnly){
         cur=validatedProfile(cur);
         pendingSave={id,ticket,submitted:fmt(cur),prior:editorRevision,written:null};
@@ -1561,18 +1582,27 @@ function saveCurrent(renameTo,checkOnly=false){
       if(!checkOnly){
         try{
           attempt.written=await fetchProfile(path,{method:"POST",headers:{"X-Profile-Revision":prior},body:profileWrite(cur)});
-          if(editing===id&&ticket===editorGeneration)editorRevision=attempt.written.revision;
+          if(session===phoneSession&&editing===id&&ticket===editorGeneration)editorRevision=attempt.written.revision;
         }catch(e){
           // A rejected POST has a known result. Only a lost reply or
           // an unverified successful write needs a read-only retry.
           if(e.status&&pendingSave===attempt){
             pendingSave=null;saveUnconfirmed=false;
           }
+          if(phoneClient&&e.status===404&&session===phoneSession){
+            // Older servers can conflate an open failure with absence.
+            // Only a missing read may put the phone in deleted mode.
+            const present=await fetchProfile(path,{cache:"no-store"});
+            if(present.revision!==prior)throw Object.assign(new Error("Profile changed during save"),{status:409});
+            throw new Error("Profile still exists. Try saving again.");
+          }
           if(e.name!=="AbortError")throw e;
           toast("Save timed out. Checking the stored profile…");
         }
       }
+      if(session!==phoneSession)return false;
       const read=await fetchProfile(path,{cache:"no-store"});
+      if(session!==phoneSession)return false;
       const {written}=attempt;
       const confirmed=written?read.revision===written.revision&&read.text===written.text:
         sameProfile(read.profile,parse(submitted));
@@ -1592,10 +1622,18 @@ function saveCurrent(renameTo,checkOnly=false){
         saved=applied;saveUnconfirmed=false;pendingSave=null;$("#conflict").hidden=true;render();
       }
       try{await refreshList()}catch(_){/* the save itself is already confirmed */}
+      if(session!==phoneSession)return false;
       toast(editing===id&&isDirty()?"Saved earlier changes; newer edits are unsaved":"Saved and confirmed");
       return true;
     }catch(e){
-      if(editing!==id||ticket!==editorGeneration||markPhoneDeletion(id,e))return false;
+      if(session!==phoneSession||editing!==id||ticket!==editorGeneration||markPhoneDeletion(id,e))return false;
+      // A checked, absent create has no old revision to compare. Release
+      // only this attempt. A later explicit Restore still requires "new".
+      if(checkOnly&&e.status===404&&pendingSave?.prior==="new"&&!pendingSave.written){
+        pendingSave=null;saveUnconfirmed=false;$("#conflict").hidden=true;dirty();
+        toast("Profile is still missing. Use Restore profile to try again.");
+        return false;
+      }
       if([404,409].includes(e.status))$("#conflict").hidden=false;
       dirty();
       toast("Save not confirmed: "+(e.name==="AbortError"?"Read timed out. Use Check save.":e.message));
@@ -1833,10 +1871,10 @@ async function poll(){
     paintConnection();
     renderNow();paintLive(status.connected&&!status.paused?status.inputs>>>0:0);paintHap();paintGyro();
     if(!modeBusy){
-      paintMode();confirmMode();$("#mode").disabled=false;
+      const repair=paintMode();confirmMode();$("#mode").disabled=false;
       // Only a fresh poll can schedule a list repair. Rendering a failed
       // or incomplete list must never recursively trigger another fetch.
-      if(!phoneClient&&$("#mode option[data-missing]")&&Date.now()>=nextLibraryCheck){
+      if(!phoneClient&&repair&&Date.now()>=nextLibraryCheck){
         nextLibraryCheck=Date.now()+30000;refreshList();
       }
     }

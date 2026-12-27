@@ -350,6 +350,9 @@ async (page) => {
     check(await phone.evaluate(()=>$('#tab-remap nav.sub [aria-current=true]').dataset.sec==='buttons'),
       'early manual scroll reconciles hash and highlight without a second event');
     await phone.setViewportSize({width:390,height:844});
+    await phone.waitForTimeout(300);
+    check(await phone.evaluate(()=>scrollY===0&&$('#prof').getBoundingClientRect().top>=hh()),
+      'rotating at page top keeps the profile selector visible');
     await phone.locator('button[data-sec=buttons]').tap();
     await phone.locator('#steamStage svg:not([hidden]) .ctl[data-k="A"]').tap();
     await phone.locator('#clear').tap();
@@ -385,7 +388,32 @@ async (page) => {
       const retained=ok&&cur.DEADZONE==='26'&&parse(saved).DEADZONE==='26'&&!isDirty()&&$('#conflict').hidden;
       setSl('DEADZONE',12);return retained&&await saveCurrent();
     }),'stale rejoin cannot roll back a confirmed save or its revision');
-    await phone.evaluate(()=>{cur.DEADZONE='26';render()});
+    // Block the old confirmation after consuming its body. The next pairing
+    // deliberately reuses the same fixture token to exercise session identity.
+    await phone.evaluate(async()=>{
+      const original=window.fetch,gate=new Promise(r=>window.releaseRead=r);
+      let held;const ready=new Promise(r=>held=r);
+      window.fetch=async(path,opt={})=>{
+        const res=await original(path,opt);
+        if(path.startsWith('/api/profile?')&&opt.method!=='POST'){
+          window.fetch=original;
+          const snapshot=new Response(await res.text(),{status:res.status,headers:res.headers});
+          held();await gate;return snapshot;
+        }
+        return res;
+      };
+      setSl('DEADZONE',26);window.oldWrite=saveCurrent();await ready;
+    });
+    paired=false;await phone.locator('#phonePair[open]').waitFor();
+    await page.request.post('http://127.0.0.1:8765/api/profile?id=default',{data:'DEADZONE=15\n'});
+    await phone.locator('#phonePin').fill(pin);await phone.locator('#phonePairForm button').tap();
+    await phone.waitForFunction(()=>!$('#phonePair').open);
+    await phone.evaluate(async()=>{window.releaseRead();await window.oldWrite});
+    await phone.waitForFunction(()=>!$('#phonePairForm button').disabled&&!saving);
+    check(await phone.evaluate(()=>isDirty()&&cur.DEADZONE==='26'&&!$('#conflict').hidden&&
+      $('#toast').textContent!=='Saved and confirmed'),'re-pair during save rejects a stale confirmation and retains the draft');
+    await page.request.post('http://127.0.0.1:8765/api/profile?id=default',{data:'DEADZONE=12\n'});
+    await phone.evaluate(async()=>{await load('default',true);cur.DEADZONE='26';render()});
     paired=false;await phone.locator('#phonePair[open]').waitFor();
     await page.request.post('http://127.0.0.1:8765/api/profile?id=default',{data:'DEADZONE=15\n'});
     await phone.locator('#phonePin').fill(pin);await phone.locator('#phonePairForm button').tap();
@@ -394,7 +422,23 @@ async (page) => {
     check(await phone.evaluate(()=>isDirty()&&cur.DEADZONE==='26'&&parse(saved).DEADZONE==='12'),
       'warm re-pair signals a changed revision and preserves the open draft');
     await page.request.post('http://127.0.0.1:8765/api/profile?id=holiday',{data:'name=Holiday\n'});
-    const rev=await phone.evaluate(async()=>{await load('holiday',true);return editorRevision});
+    await phone.evaluate(()=>load('holiday',true));
+    check(await phone.evaluate(async()=>{
+      const original=window.fetch;let posts=0;
+      window.fetch=(path,opt={})=>path.startsWith('/api/profile?')&&opt.method==='POST'?
+        Promise.resolve(new Response('storage unavailable',{status:++posts===1?500:404})):original(path,opt);
+      try{
+        setSl('DEADZONE',21);
+        for(let i=0;i<2;++i){
+          if(await saveCurrent()||!isDirty()||$('#save').disabled||$('#rename').disabled||cur.DEADZONE!=='21')return false;
+        }
+        return posts===2;
+      }finally{window.fetch=original}
+    }),'transient storage failure or false POST 404 keeps an existing phone profile editable');
+    check(await phone.evaluate(async()=>await saveCurrent()&&!isDirty()&&
+      (await fetchProfile('/api/profile?id=holiday')).profile.DEADZONE==='21'),
+      'explicit phone retry succeeds after the storage error clears');
+    const rev=await phone.evaluate(()=>editorRevision);
     await page.request.post('http://127.0.0.1:8765/api/delete?id=holiday',{headers:{'X-Profile-Revision':rev}});
     check(await phone.evaluate(async()=>{
       await rejoinEditor();
@@ -1144,6 +1188,10 @@ async (page) => {
   await page.waitForFunction(()=>!$('#mode').disabled&&$('#nowBadge').textContent.includes('unavailable'));
   check(await page.evaluate(()=>!$('#toast').textContent.startsWith('Locked to')&&$('#toast').textContent.includes('Default')),
     'HTTP success cannot confirm a lock when fallback is active');
+  applied={active:'PPSA00001',active_name:'Renamed',override:'PPSA00001'};
+  await page.waitForFunction(()=>$('#nowBadge').textContent==='Locked: Renamed');
+  check(await page.evaluate(()=>$('#mode').selectedOptions[0].textContent==='Always Renamed'),
+    'active name replaces the old label even for an existing library ID');
   applied={active:'PPSA44444',active_name:'Racing',override:'PPSA44444'};
   await page.waitForFunction(()=>$('#nowBadge').textContent==='Locked: Racing');
   check(await page.evaluate(()=>$('#mode').selectedOptions[0].textContent.includes('Racing')&&
@@ -1256,10 +1304,40 @@ async (page) => {
     }),'declining restore leaves the newer local draft open');
     check(await cancelRename(page),'cancelling rename preserves all newer unsaved edits after deletion');
     check(await page.evaluate(async()=>{
+      const original=window.fetch;let posts=0;
       window.confirm=()=>true;
-      return await saveCurrent()&&!isDirty()&&!$('#del').disabled&&
-        (await fetchProfile('/api/profile?id=restoreCopy')).profile.DEADZONE==='23';
-    }),'explicit restore creates a new revision with the edited values');
+      window.fetch=(path,opt={})=>{
+        if(path.startsWith('/api/profile?')&&opt.method==='POST'){
+          ++posts;throw new DOMException('timeout','AbortError');
+        }
+        return original(path,opt);
+      };
+      try{
+        return !await saveCurrent()&&saveUnconfirmed&&!await saveCurrent(undefined,true)&&posts===1&&
+          !saveUnconfirmed&&isDirty()&&cur.DEADZONE==='23'&&$('#save').textContent==='Restore profile';
+      }finally{window.fetch=original}
+    }),'checking an undelivered restore permits another explicit attempt without replay');
+    check(await page.evaluate(async()=>{
+      const path='/api/profile?id=restoreCopy';
+      const other=await fetchProfile(path,{method:'POST',headers:{'X-Profile-Revision':'new'},body:'DEADZONE=11\n'});
+      const blocked=!await saveCurrent()&&isDirty()&&cur.DEADZONE==='23'&&!$('#conflict').hidden&&
+        (await fetchProfile(path)).profile.DEADZONE==='11';
+      await api('/api/delete?id=restoreCopy',{method:'POST',headers:{'X-Profile-Revision':other.revision}});
+      return blocked;
+    }),'explicit restore cannot overwrite a concurrently recreated profile');
+    check(await page.evaluate(async()=>{
+      const original=window.fetch;let posts=0;
+      window.fetch=async(path,opt={})=>{
+        const response=await original(path,opt);
+        if(path.startsWith('/api/profile?')&&opt.method==='POST'&&++posts===1)
+          throw new DOMException('lost reply','AbortError');
+        return response;
+      };
+      try{
+        return await saveCurrent()&&posts===1&&!isDirty()&&!$('#del').disabled&&
+          (await fetchProfile('/api/profile?id=restoreCopy')).profile.DEADZONE==='23';
+      }finally{window.fetch=original}
+    }),'explicit restore confirms a lost reply by reading the new revision once');
     // Start without any cached list. A second 503 must keep the actual target.
     const cold=await page.context().newPage();
     cold.on('pageerror',error=>errors.push(error.message));
