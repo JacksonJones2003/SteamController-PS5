@@ -204,7 +204,6 @@ static int send_out_idx(sc2_haptic_io_t *io, usb_resources_t *resources,
  * Never retry a superseded motor level or an expired timed effect. */
 static int current_report(const sc2_haptic_io_t *io) {
     if (io->uncancelled && !io->stopping) return 0;
-    if (io->uncancelled && !io->stopping) return 0;
     pthread_mutex_lock(&q_lock);
     int current = !io->motor ? q_owner_valid : io->motor_version == r_version &&
         (io->stopping || (r_active && now_ms() < r_until));
@@ -216,7 +215,8 @@ static void record_output(sc2_haptic_io_t *io, int via, int result) {
     if (io->stopping) {
         /* Auto can also send a best-effort control zero when OUT fails.
          * It cannot acknowledge an earlier successful interrupt report. */
-        if (!result && io->stop_routes && !(io->stop_routes & ROUTE(via)))
+        if (!result && (io->uncancelled ||
+                        (io->stop_routes && !(io->stop_routes & ROUTE(via)))))
             result = -EIO;
         if (!result) {
             io->stop_routes &= ~ROUTE(via);
@@ -291,6 +291,7 @@ static int send_report(sc2_haptic_io_t *io, usb_resources_t *resources,
         r = ctrl_report(resources->fd, iface, 3, b, n); used = 3;
     }
     record_output(io, used, r);
+    r = io->result;
     pthread_mutex_lock(&log_lock);
     int should_log = m != last_method || r != 0;
     if (should_log && r != 0) {

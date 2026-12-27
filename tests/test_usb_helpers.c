@@ -277,6 +277,9 @@ static void feedback_recovery(void) {
             async_fake.fail_stop_once=1;
             CHECK(!sc2_haptic_session_release(&io,owner,&u,&ops,eps,1,0,0));
             CHECK(u.active_transfers==2 && async_fake.stop_calls==1 && ctrl_count==1 && !ctrl_level);
+            sc2_status_snapshot_t status;
+            sc2_status_snapshot(&status);
+            CHECK(io.stop_required && status.haptic_last_err!=0);
             continue;
         }
         eps[1].aFrames=1;
