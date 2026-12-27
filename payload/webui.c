@@ -75,6 +75,9 @@ static unsigned g_listener_port;
  * and admission are independent, so a slow body cannot hold
  * this lock. Menu/profile store concurrency is handled by the shared store. */
 static pthread_mutex_t g_dispatch_lock = PTHREAD_MUTEX_INITIALIZER;
+/* Reserve registration before joining the serialized mutation queue. A
+ * timed-out client can retry while the original installer is still running. */
+static pthread_mutex_t g_install_lock = PTHREAD_MUTEX_INITIALIZER;
 static int webui_stopping(void) {
     return atomic_load(&g_webui_stopping) || runtime_is_stopping();
 }
@@ -877,6 +880,12 @@ static void handle(int fd, webui_phone_peer_t *phone) {
     if (route.id == WEBUI_ROUTE_INDEX || route_is_read_only(route.id, is_post)) {
         if (!webui_stopping()) dispatch(fd, &request, body, route, phone);
     } else {
+        int install = is_post && route.id == WEBUI_ROUTE_SETTINGS_TILE;
+        if (install && pthread_mutex_trylock(&g_install_lock) != 0) {
+            /* 409 is reserved for explicit consent to global registration. */
+            REPLY_TXT(fd, 503, "Registration already in progress. Check PS5 Media before retrying.");
+            return;
+        }
         pthread_mutex_lock(&g_dispatch_lock);
         if (!webui_stopping()) {
             /* The code/token may have been revoked while the body arrived. */
@@ -885,6 +894,7 @@ static void handle(int fd, webui_phone_peer_t *phone) {
             else respond_admission_error(fd, result);
         }
         pthread_mutex_unlock(&g_dispatch_lock);
+        if (install) pthread_mutex_unlock(&g_install_lock);
     }
     g_head_response = 0;
 }
@@ -1044,7 +1054,9 @@ static void *automatic_tile_impl(void *unused) {
 }
 
 static void *automatic_tile_thread(void *unused) {
+    pthread_mutex_lock(&g_install_lock);
     void *result = automatic_tile_impl(unused);
+    pthread_mutex_unlock(&g_install_lock);
     pthread_mutex_lock(&g_tile_lock);
     g_tile_done = 1;
     pthread_cond_broadcast(&g_tile_cond);

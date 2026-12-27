@@ -46,7 +46,17 @@ static int injected_bind(int fd, const struct sockaddr *address, socklen_t lengt
 static int haptic_enqueue_result;
 static char notification[256];
 static int notifications, mutations, tile_requests, tile_global_requests, tile_result;
+static pthread_mutex_t install_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t install_cond = PTHREAD_COND_INITIALIZER;
+static int hold_install, install_entered;
 int settings_tile_create(settings_tile_scope_t scope,char *message,size_t capacity) {
+    pthread_mutex_lock(&install_lock);
+    if (hold_install) {
+        install_entered=1;
+        pthread_cond_broadcast(&install_cond);
+        while(hold_install) pthread_cond_wait(&install_cond,&install_lock);
+    }
+    pthread_mutex_unlock(&install_lock);
     ++tile_requests;
     if(scope==SETTINGS_TILE_ALLOW_GLOBAL)++tile_global_requests;
     snprintf(message,capacity,"host registration fixture");
@@ -136,13 +146,16 @@ static int connect_client(void) {
     assert(setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof(timeout))==0);
     return fd;
 }
-static int request_fd(int fd,const char *wire,char *out,size_t cap) {
-    assert(send(fd,wire,strlen(wire),0)==(ssize_t)strlen(wire));
+static int receive_response(int fd,char *out,size_t cap) {
     size_t used=0;ssize_t n;
     while(used+1<cap&&(n=recv(fd,out+used,cap-1-used,0))>0)used+=(size_t)n;
     out[used]=0;close(fd);int code=0;
     if (!used) return 0;
     assert(sscanf(out,"HTTP/1.1 %d",&code)==1);return code;
+}
+static int request_fd(int fd,const char *wire,char *out,size_t cap) {
+    assert(send(fd,wire,strlen(wire),0)==(ssize_t)strlen(wire));
+    return receive_response(fd,out,cap);
 }
 static int request(const char *wire,char *out,size_t cap) {
     return request_fd(connect_client(),wire,out,cap);
@@ -425,7 +438,25 @@ int main(void) {
     assert(request("POST /api/settings-tile HTTP/1.1\r\nHost: localhost\r\nOrigin: http://evil.example\r\nContent-Type: text/plain;charset=UTF-8\r\nContent-Length: 17\r\n\r\nINSTALL SCPS50001",out,sizeof(out))==403);
     assert(request("GET /api/settings-tile HTTP/1.1\r\nHost: localhost\r\n\r\n",out,sizeof(out))==405);
     assert(request("POST /api/settings-tile HTTP/1.1\r\nHost: localhost\r\nOrigin: http://localhost\r\nContent-Type: text/plain;charset=UTF-8\r\nContent-Length: 3\r\n\r\nBAD",out,sizeof(out))==400);
-    assert(request("POST /api/settings-tile HTTP/1.1\r\nHost: localhost\r\nOrigin: http://localhost\r\nContent-Type: text/plain;charset=UTF-8\r\nContent-Length: 17\r\n\r\nINSTALL SCPS50001",out,sizeof(out))==200);
+    /* Hold the first real HTTP request inside the installer. A retry must
+     * return busy before the installer finishes, without a global prompt. */
+    const char *install_wire="POST /api/settings-tile HTTP/1.1\r\nHost: localhost\r\nOrigin: http://localhost\r\nContent-Type: text/plain;charset=UTF-8\r\nContent-Length: 17\r\n\r\nINSTALL SCPS50001";
+    int installing=connect_client();
+    pthread_mutex_lock(&install_lock);
+    hold_install=1;
+    assert(send(installing,install_wire,strlen(install_wire),0)==(ssize_t)strlen(install_wire));
+    struct timespec deadline;
+    assert(!clock_gettime(CLOCK_REALTIME,&deadline));
+    deadline.tv_sec+=3;
+    while(!install_entered) assert(!pthread_cond_timedwait(&install_cond,&install_lock,&deadline));
+    pthread_mutex_unlock(&install_lock);
+    int busy=request(install_wire,out,sizeof(out));
+    pthread_mutex_lock(&install_lock);
+    hold_install=0;
+    pthread_cond_broadcast(&install_cond);
+    pthread_mutex_unlock(&install_lock);
+    assert(busy==503 && strstr(out,"in progress"));
+    assert(receive_response(installing,out,sizeof(out))==200);
     assert(tile_requests==2 && tile_global_requests==0);
     tile_result=SETTINGS_TILE_NEEDS_GLOBAL;
     assert(request("POST /api/settings-tile HTTP/1.1\r\nHost: localhost\r\nOrigin: http://localhost\r\nContent-Type: text/plain;charset=UTF-8\r\nContent-Length: 17\r\n\r\nINSTALL SCPS50001",out,sizeof(out))==409);
