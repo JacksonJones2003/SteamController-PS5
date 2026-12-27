@@ -457,3 +457,7 @@ Open F187–F195. [Scope and reproduction](../docs/development/RELEASE_AUDIT_1.6
 ## 2026-12-27 — local fixes after the 1.6.10 audit
 
 F187–F195 closed locally. F196 dispatch and expiration policy tested with a simulated clock. [Evidence](TEST_LOG.md#fix-187-196). Release tag, hardware blockers and restrictions unchanged.
+
+## 2026-12-27 UTC — 1.6.11 follow-up
+
+Open [F197–F203](../docs/development/RELEASE_AUDIT_1.6.11.md). Prioritize Restore retry and the pending stop across a deferred route change. Preserve conditional creation and phone existing-only writes. Verify session freshness, transient storage failures, rotation at the page top, active labels and pause feedback. No changes to the hardware gate.

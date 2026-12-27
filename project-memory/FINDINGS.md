@@ -364,3 +364,17 @@ Resolved in d7930ab, d4963d7, e40904b and af3e487. [Resolution matrix](../docs/d
 ## 2026-12-27 — local resolution of F187–F196
 
 F187–F195 resolved and F196 implemented through e60da64. [Per-finding results](../docs/development/RELEASE_AUDIT_1.6.10.md) · [Test log](TEST_LOG.md#fix-187-196). Hardware effects remain unverified. Earlier findings continue to describe the published 1.6.10 tag.
+
+## 2026-12-27 UTC — 1.6.11 follow-up
+
+VERIFIED_CODE and VERIFIED_HOST_TEST on [6a707e01cfbef0458643e4b9957604a2634a3965](https://github.com/MNeroba/SteamController-PS5/tree/6a707e01cfbef0458643e4b9957604a2634a3965/payload). All open. [Source lines, scenarios, external comparisons and acceptance criteria](../docs/development/RELEASE_AUDIT_1.6.11.md) · [test log](TEST_LOG.md#recheck-1611). Independent hardware validation NOT_RUN.
+
+| ID | Priority | Compared with 1.6.10 | Effect |
+|---|---|---|---|
+| F197 | P1 | New | Restore POST lost before delivery leaves Check save stuck on 404. |
+| F198 | P1 | Both | A pulse at 199 ms consumes the stop request before the route changes. |
+| F199 | P2 | Both | Reconnection accepts a confirmation read from the previous session. |
+| F200 | P2 | New UI effect | An I/O error mapped to 404 blocks editing an existing profile. |
+| F201 | P2 | New | Rotation at scroll position zero hides the profile selector. |
+| F202 | P2 | Both | Renaming the active ID leaves the old name in the selector. |
+| F203 | P2 | Both | Remote rumble cleanup can cancel the pause notification. |
