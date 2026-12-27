@@ -1,8 +1,14 @@
 # Current — published v1.6.7-experimental (2026-12-27)
 
-## Follow-up audit of the published tag
+## 2026-12-27 — local follow-up fixes
 
-[Audit and source lines](../docs/development/RELEASE_AUDIT_1.6.7.md) · [Local test results](TEST_LOG.md#recheck-167). F139–F149 passed their original checks. F150–F152 are regressions, F153–F156 also reproduce on 1.6.6 and F157 remains a hardware hypothesis. Five P1 findings remain open. No product changes in this audit.
+[Changes and results](../docs/development/RELEASE_AUDIT_1.6.7.md) · [test log](TEST_LOG.md#fixes-150-157). Local code through `26fe52555e843d1b9d698e3da6156dc7f8cfe392` addresses F150–F156 and tracks confirmed routes for F157. Physical motor response is unverified. No new release or version change. Keep hardware work on hold.
+
+For the next offline USB change, rerun `make -C tests build/test_usb_helpers && (cd tests && ./build/test_usb_helpers)` covering `tests/test_usb_helpers.c::feedback_recovery`. Repeat the full gates in the test log before any publication.
+
+## Historical follow-up audit of the published tag
+
+[Audit and source lines](../docs/development/RELEASE_AUDIT_1.6.7.md) · [Local test results](TEST_LOG.md#recheck-167). F139–F149 passed their original checks. F150–F152 are regressions, F153–F156 also reproduce on 1.6.6 and F157 remains a hardware hypothesis. Five P1 findings were open at the time of this audit. No product changes in the audit itself.
 
 When fixes are requested, start in `tests/test_usb_helpers.c` at `feedback_cases`. First reproduce F150 with changing levels, failed interrupt completions and a working control channel. Run `make -C tests build/test_usb_helpers && (cd tests && ./build/test_usb_helpers)`. Keep PS5 work on hold.
 

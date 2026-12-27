@@ -323,3 +323,7 @@ VERIFIED_CODE, VERIFIED_HOST_TEST and VERIFIED_PS5_BUILD for 642bf48. [Individua
 ## 2026-12-27 UTC — v1.6.7 follow-up
 
 VERIFIED_CODE and VERIFIED_HOST_TEST on [06fa8d7](https://github.com/MNeroba/SteamController-PS5/tree/06fa8d7c831ee21de0ff26f65972e68f49894bc9) against 93c04c4. [F150–F157 with source lines, impact, reference pins and checks](../docs/development/RELEASE_AUDIT_1.6.7.md) · [test log](TEST_LOG.md#recheck-167). F150–F152 regress changing rumble fallback, transient title errors and pending Game Hooks reads. F153–F156 predate this tag. F157 has a verified route change and a HYPOTHESIS about physical effect. No independent hardware confirmation.
+
+## 2026-12-27 UTC — F150–F157 repair evidence
+
+VERIFIED_CODE and VERIFIED_HOST_TEST on `26fe52555e843d1b9d698e3da6156dc7f8cfe392`. [Individual source locations, evidence and original failures](../docs/development/RELEASE_AUDIT_1.6.7.md) · [verification log](TEST_LOG.md#fixes-150-157). F157 now has explicit route accounting. Physical motor behavior remains HYPOTHESIS.

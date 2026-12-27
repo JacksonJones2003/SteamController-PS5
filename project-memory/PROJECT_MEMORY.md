@@ -1,5 +1,9 @@
 # Project memory — current continuation entry
 
+## 2026-12-27 — F150–F157 local changes
+
+[Fixes and original observations](../docs/development/RELEASE_AUDIT_1.6.7.md) · [verification](TEST_LOG.md#fixes-150-157). Local source 26fe525 supersedes the earlier open findings for the working copy. Published 06fa8d7 remains unchanged. Keep physical checks on hold. The next offline check is in [current status](CURRENT_STATUS.md).
+
 ## 2026-12-27 — follow-up audit of 06fa8d7
 
 [Report](../docs/development/RELEASE_AUDIT_1.6.7.md) and [host observations](TEST_LOG.md#recheck-167). F150–F156 reproduced locally. F157 concerns the stop route after a method change. Motor behavior remains unknown. No firmware or console work. See [current status](CURRENT_STATUS.md) for the first USB regression test when repairs are requested.

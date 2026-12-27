@@ -1700,3 +1700,7 @@ GitHub published [v1.6.7-experimental](https://github.com/MNeroba/SteamControlle
 ## 2026-12-27 UTC — repeat audit of 1.6.7-experimental
 
 Compared 06fa8d7 to 93c04c4 and checked four external projects. Main 75b18f8 differed from the current tag only in documentation. [Report](../docs/development/RELEASE_AUDIT_1.6.7.md) and [reproduction notes](TEST_LOG.md#recheck-167). Three regressions, four prior defects and one unconfirmed device risk. Documentation only. No push, publication, console or radio operations. When repairs are requested, add the F150 failure case in feedback_cases, then run `make -C tests build/test_usb_helpers && (cd tests && ./build/test_usb_helpers)`.
+
+## 2026-12-27 UTC — F150–F157 fixes
+
+Local commits f52f73b (title watcher), d3232cb (USB recovery and route tracking), 8e982e3 (WebUI reads and drafts), 26fe525 (unconfirmed stop status). [Test results](TEST_LOG.md#fixes-150-157) and [technical report](../docs/development/RELEASE_AUDIT_1.6.7.md). No external push, release, version bump or physical tests. Next offline repeat from the repository root is `make -C tests clean test && make -C tests sanitize && python3 payload/gen_html.py && bash scripts/run_webui_browser.sh`. Keep physical checks on hold.
