@@ -224,7 +224,8 @@ async (page) => {
     await phone.evaluate(()=>scrollTo(0,2000));await phone.waitForTimeout(150);
     check(await phone.evaluate(()=>{
       const nav=$('nav.sub'),rect=nav.getBoundingClientRect();
-      return rect.top>=$('header').getBoundingClientRect().bottom-1&&
+      return [nav,$('header')].every(el=>getComputedStyle(el).backgroundColor===getComputedStyle(document.body).backgroundColor)&&
+        rect.top>=$('header').getBoundingClientRect().bottom-1&&
         nav.contains(document.elementFromPoint(innerWidth/2,rect.top+rect.height/2));
     }),'mobile sticky navigation stays above content after connection wraps the header');
     await phone.locator('button[data-sec=gyro]').tap();
