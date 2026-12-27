@@ -32,7 +32,7 @@ void sc2_select_status(char *title, char *active, char *override_id) {
 }
 
 static _Atomic int mock_left, mock_read_failure, mock_sequence, mock_large;
-void sc2_haptic_rumble_set(uint16_t left, uint16_t right) { atomic_store(&mock_left,left); (void)right; }
+void sc2_haptic_game_rumble(uint16_t left, uint16_t right) { atomic_store(&mock_left,left); (void)right; }
 void sc2_trigfx_clear(void) {}
 void sc2_trigfx_enable(int on) { (void)on; }
 void sc2_trigfx_set(int trigger, const uint8_t cmd[56]) { (void)trigger; (void)cmd; }

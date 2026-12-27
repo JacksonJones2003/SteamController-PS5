@@ -129,8 +129,14 @@ int sc2_haptic_pulse(int pad, uint16_t on_us, uint16_t off_us, uint16_t count) {
 
 int sc2_haptic_tick(void) { return sc2_haptic_pulse(SC2_PAD_BOTH, 0x190, 0, 1); }
 
-void sc2_haptic_rumble_set(uint16_t left, uint16_t right) {
+static void set_rumble(uint16_t left, uint16_t right, int game) {
     pthread_mutex_lock(&q_lock);
+    /* Game cleanup only owns sustained levels. A pause/test notification
+     * can have taken over between the last sample and this cleanup. */
+    if (game && !left && !right && r_until != INT64_MAX) {
+        pthread_mutex_unlock(&q_lock);
+        return;
+    }
     /* Repeated samples do not move the 50 ms refresh deadline. */
     if (q_owner_valid && (r_left != left || r_right != right ||
                           ((left || right) && r_until != INT64_MAX))) {
@@ -147,6 +153,14 @@ void sc2_haptic_rumble_set(uint16_t left, uint16_t right) {
         }
     }
     pthread_mutex_unlock(&q_lock);
+}
+
+void sc2_haptic_rumble_set(uint16_t left, uint16_t right) {
+    set_rumble(left, right, 0);
+}
+
+void sc2_haptic_game_rumble(uint16_t left, uint16_t right) {
+    set_rumble(left, right, 1);
 }
 
 int sc2_haptic_rumble_for(uint16_t left, uint16_t right, int ms) {
@@ -244,6 +258,12 @@ static void record_output(sc2_haptic_io_t *io, int via, int result) {
     } else if (io->motor) {
         if (!result) {
             io->stop_routes |= ROUTE(via);
+            /* A confirmed replacement can retire its own stop, never
+             * a newer producer's request or another route's debt. */
+            pthread_mutex_lock(&q_lock);
+            if (r_version == io->motor_version && io->stop_routes == ROUTE(via))
+                r_stop_pending = 0;
+            pthread_mutex_unlock(&q_lock);
             io->dual_failures = 0;
             io->retry_motor_at = 0;
         } else if (via == 2 && io->probe_out_at) {
@@ -265,7 +285,7 @@ static void record_output(sc2_haptic_io_t *io, int via, int result) {
 /* A method selected in the portal applies to new effects. Zero every
  * confirmed destination of this effect even if the preference changed.
  * Finish synchronous reports before the shared OUT deadline. */
-static int output_method(sc2_haptic_io_t *io, int selected) {
+static int output_method(sc2_haptic_io_t *io, int selected, int64_t at) {
     if (io->stopping) {
         unsigned todo = io->stop_routes & ~io->attempted_routes;
         if (!io->attempted_routes || !todo) {
@@ -280,7 +300,7 @@ static int output_method(sc2_haptic_io_t *io, int selected) {
         io->attempted_routes |= ROUTE(via);
         return via == 1 && selected == 0 ? 0 : via;
     }
-    if (!selected && io->motor && !io->stopping && now_ms() < io->probe_out_at)
+    if (!selected && io->motor && !io->stopping && at < io->probe_out_at)
         return 2;
     return selected;
 }
@@ -288,8 +308,9 @@ static int output_method(sc2_haptic_io_t *io, int selected) {
 static int send_report(sc2_haptic_io_t *io, usb_resources_t *resources,
                        const usb_session_ops_t *ops,
                        struct usb_fs_endpoint *eps, int out_opened, int iface,
-                       int n_extra, int selected, const uint8_t *b, uint8_t n) {
-    int m = output_method(io, selected), r = -1, used = 0;
+                       int n_extra, int selected, int64_t at, const uint8_t *b, uint8_t n) {
+    /* Use the same Auto deadline snapshot as the stop decision. */
+    int m = output_method(io, selected, at), r = -1, used = 0;
     if ((m == 0 || m == 1) && out_opened) { r = send_out_idx(io, resources, ops, eps, 1, b, n); used = 1; }
     if (m == 4) {
         used = 4;
@@ -424,7 +445,6 @@ void sc2_haptic_service(sc2_haptic_io_t *io, slot_registry_token_t owner,
                   io->stop_routes == ROUTE(next_route);
     int crossing = r_stop_pending && r_active && t < r_until &&
                    (io->stop_routes & ~ROUTE(next_route));
-    r_stop_pending = 0;
     if (crossing && !draining) {
         /* Start the zero round before sending a pulse or the new demand.
          * Keep r_active so a still-live replacement can follow it. */
@@ -449,7 +469,10 @@ void sc2_haptic_service(sc2_haptic_io_t *io, slot_registry_token_t owner,
         io->motor_version = r_version;
         io->motor = 1;
         io->stopping = !left && !right;
-        if (!io->stopping) {
+        /* A click or a paced retry can defer a level past the OUT
+         * deadline. Re-evaluate the stop on the next reader turn. */
+        if (io->stopping) r_stop_pending = 0;
+        else {
             io->stop_required = 1;
             io->stop_rounds = io->attempted_routes = 0;
             io->retry_stop_at = 0;
@@ -459,7 +482,7 @@ void sc2_haptic_service(sc2_haptic_io_t *io, slot_registry_token_t owner,
     pthread_mutex_unlock(&q_lock);
     if (send) {
         steam_feedback_encode_rumble(b, sizeof(b), left, right);
-        send_report(io, resources, ops, eps, out_opened, iface, n_extra, method, b,
+        send_report(io, resources, ops, eps, out_opened, iface, n_extra, method, t, b,
                     STEAM_HAPTIC_RUMBLE_SIZE);
         if (io->pending || io->restart || now_ms() - t >= 2) return;
     }
@@ -475,7 +498,7 @@ void sc2_haptic_service(sc2_haptic_io_t *io, slot_registry_token_t owner,
         io->motor = io->stopping = io->pulse_turn = 0;
     }
     pthread_mutex_unlock(&q_lock);
-    if (n) send_report(io, resources, ops, eps, out_opened, iface, n_extra, method, b, n);
+    if (n) send_report(io, resources, ops, eps, out_opened, iface, n_extra, method, t, b, n);
 }
 
 /* Only after input has been neutralized. Use one budget across all endpoints
@@ -533,7 +556,7 @@ int sc2_haptic_session_release(sc2_haptic_io_t *io, slot_registry_token_t owner,
                 io->attempted_routes = 0;
                 do {
                     send_report(io, resources, ops, eps, out_opened, iface, n_extra,
-                                sc2_status_haptic_method(), report, (uint8_t)n);
+                                sc2_status_haptic_method(), now_ms(), report, (uint8_t)n);
                     drain_output(io, resources, ops, eps, iface, deadline);
                 } while ((io->stop_routes & ~io->attempted_routes) && now_ms() < deadline);
             }

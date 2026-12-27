@@ -15,7 +15,9 @@ int sc2_haptic_tick(void);                        /* short UI click, both sides 
 /* Nonzero notification, positive duration starting at first dispatch.
  * Drop if not started within 200 ms or superseded by newer demand. */
 int sc2_haptic_rumble_for(uint16_t left, uint16_t right, int ms);
-/* Continuous rumble (game vibration): stays until changed; 0,0 stops. */
+/* Game cleanup (0,0) stops only sustained levels, never a timed effect. */
+void sc2_haptic_game_rumble(uint16_t left, uint16_t right);
+/* Explicit 0,0 stops all rumble, including pending notifications. */
 void sc2_haptic_rumble_set(uint16_t left, uint16_t right);
 
 /* Only one Steam Controller 2026 reader may own haptic output at a time.

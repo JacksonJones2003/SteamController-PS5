@@ -377,8 +377,8 @@ int sc2_test_clock(clockid_t id, struct timespec *ts) {
 static void feedback_boundaries(void) {
     usb_session_ops_t ops=make_ops();
     slot_registry_token_t owner={.generation=85};
-    enum { LOG_STOP, CROSS, SAME, WAIT, CANCEL, STALE };
-    for (int scenario=LOG_STOP;scenario<=STALE;scenario++) {
+    enum { LOG_STOP, CROSS, DEFER, SAME, WAIT, CANCEL, STALE, PAUSE, EXPLICIT };
+    for (int scenario=LOG_STOP;scenario<=EXPLICIT;scenario++) {
         usb_resources_t u;
         struct usb_fs_endpoint eps[2]={0};
         sc2_haptic_io_t io={0};
@@ -406,21 +406,53 @@ static void feedback_boundaries(void) {
             fclose(capture);
             CHECK(ctrl_count==1 && !ctrl_level && io.result==-EIO);
             CHECK(strstr(line,"via 2") && strstr(line,"transfer 0") && strstr(line,"overall -"));
-        } else if (scenario==CROSS || scenario==SAME) {
+        } else if (scenario==CROSS || scenario==DEFER || scenario==SAME) {
             mark_out(&u,eps,EPIPE);
             sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
             CHECK(ctrl_level==123);
             test_ms+=scenario==CROSS?200:199;
             sc2_haptic_rumble_set(0,0);
-            if (scenario==CROSS) CHECK(!sc2_haptic_tick());
+            if (scenario!=SAME) CHECK(!sc2_haptic_tick());
             sc2_haptic_rumble_set(3000,0);
             sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
-            if (scenario==CROSS) {
+            if (scenario==DEFER) {
+                /* A click at 199 ms defers the level past the OUT reprobe. */
+                CHECK(ctrl_level==123 && io.pending && io.bytes[0]==0x81);
+                mark_out(&u,eps,0);
+                test_ms+=4;
+                sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+                CHECK(!ctrl_level && !io.stop_routes && !io.pending);
+                sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+                CHECK(io.pending && (io.bytes[4] | io.bytes[5]<<8)==3000);
+                mark_out(&u,eps,0);
+                sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+                CHECK(io.stop_routes==(1u<<1));
+            } else if (scenario==CROSS) {
                 CHECK(!ctrl_level && !io.stop_routes && io.pending && io.bytes[0]==0x81);
                 mark_out(&u,eps,0);
                 sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
                 CHECK(io.pending && (io.bytes[4] | io.bytes[5]<<8)==3000);
             } else CHECK(ctrl_level==3000 && ctrl_count==2);
+        } else if (scenario==PAUSE || scenario==EXPLICIT) {
+            CHECK(ctrl_level==123);
+            sc2_haptic_game_rumble(0,0);
+            sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+            CHECK(!ctrl_level);
+            sc2_haptic_game_rumble(123,0);
+            sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+            sc2_haptic_rumble_set(0,0);
+            CHECK(!sc2_haptic_rumble_for(0x8000,0x8000,450));
+            sc2_haptic_game_rumble(0,0);
+            if (scenario==EXPLICIT) sc2_haptic_rumble_set(0,0);
+            sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+            CHECK(ctrl_level==(scenario==PAUSE?0x8000:0));
+            test_ms+=50;
+            sc2_haptic_game_rumble(0,0);
+            sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+            CHECK(ctrl_level==(scenario==PAUSE?0x8000:0));
+            test_ms+=400;
+            sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+            CHECK(!ctrl_level);
         } else {
             fail_ctrl=1;
             sc2_haptic_rumble_set(0,0);

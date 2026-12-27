@@ -62,7 +62,7 @@ static void feedback_update(int attached, int usable) {
     pthread_mutex_lock(&g_lock);
     g_attached = attached;
     if ((g_feedback == FEEDBACK_GAME) != !!usable) {
-        sc2_haptic_rumble_set(0, 0);
+        sc2_haptic_game_rumble(0, 0);
         g_feedback = usable ? FEEDBACK_GAME : FEEDBACK_NONE;
     }
     pthread_mutex_unlock(&g_lock);
@@ -77,13 +77,13 @@ void game_hooks_classic_available(int available) {
 
 void game_hooks_classic_rumble(uint16_t left, uint16_t right) {
     pthread_mutex_lock(&g_lock);
-    if (g_feedback != FEEDBACK_GAME) sc2_haptic_rumble_set(left, right);
+    if (g_feedback != FEEDBACK_GAME) sc2_haptic_game_rumble(left, right);
     pthread_mutex_unlock(&g_lock);
 }
 
 static void game_rumble(uint16_t left, uint16_t right) {
     pthread_mutex_lock(&g_lock);
-    if (g_feedback == FEEDBACK_GAME) sc2_haptic_rumble_set(left, right);
+    if (g_feedback == FEEDBACK_GAME) sc2_haptic_game_rumble(left, right);
     pthread_mutex_unlock(&g_lock);
 }
 
