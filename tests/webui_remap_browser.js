@@ -159,6 +159,10 @@ async (page) => {
   await page.locator('#save').click();await page.waitForFunction(()=>!saving);
   auditCheck(await page.evaluate(()=>isDirty()&&cur.DEADZONE==='22')&&(await page.locator('#toast').textContent()).includes('Incomplete profile'),'incomplete canonical readback is rejected without overwriting draft');
   await page.unroute('**/api/profile?id=default');
+  await page.evaluate(()=>{cur.DEADZONE='23';render()});
+  await page.locator('#revert').click();
+  await page.waitForFunction(()=>!isDirty());
+  auditCheck(await value('DEADZONE')==='22','undo after unconfirmed POST reloads the actual stored version');
   // Simulate a user editing while an actual canonical GET is pending.
   let releaseGet;const getGate=new Promise(resolve=>releaseGet=resolve);
   let getStarted;const getReady=new Promise(resolve=>getStarted=resolve);

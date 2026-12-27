@@ -559,7 +559,7 @@ dialog.profile-guard::backdrop{background:#0009}
         </ol></div>
       </section>
       <section class="sec wide card" data-sec="bridge" id="sec-bridge">
-        <div class="ch"><div><h3>Game bridge check</h3><p>Game vibration and DualSense-free input need to hook into the game's controller code (the PoorDS4 method). This check runs automatically about 8 seconds after a game starts. It only reads; nothing in the game is changed.</p></div></div>
+        <div class="ch"><div><h3>Game bridge check</h3><p>This optional check reports whether the running game supports the experimental bridge. It does not enable game hooks or vibration.</p></div></div>
         <div class="rows">
           <label class="opt full"><span class="lbl"><b>Enable game-bridge check (Experimental)</b><small>Persists ENABLE_BRIDGE_PROBE and starts the read-only probe worker. It needs a foreground user; start a game before enabling.</small></span><input type="checkbox" id="bridgeEnable"></label>
         </div>
@@ -1180,7 +1180,7 @@ async function canLeaveProfile(){
       dialog.oncancel=e=>{e.preventDefault();finish("cancel")};
       dialog.showModal();
     }).then(async choice=>{
-      if(choice==="discard"){saveUnconfirmed=false;dirty();return true}
+      if(choice==="discard")return true;
       return choice==="save"&&await saveCurrent()&&!isDirty();
     })
       .finally(()=>{guardPromise=null});
@@ -1276,7 +1276,7 @@ function saveCurrent(){
   if(savePromise)return savePromise;
   if(!saved){toast("Profile is still loading; nothing was saved");return false}
   const id=editing,ticket=editorGeneration;
-  saving=true;$("#save").disabled=true;
+  saving=true;$("#save").disabled=$("#revert").disabled=true;
   savePromise=Promise.resolve().then(async()=>{
     try{
       cur=validatedProfile(cur);const submitted=fmt(cur),path="/api/profile?id="+encodeURIComponent(id);
@@ -1295,12 +1295,21 @@ function saveCurrent(){
       toast(editing===id&&isDirty()?"Saved earlier changes; newer edits are unsaved":"Saved and confirmed");
       return true;
     }catch(e){if(editing===id&&ticket===editorGeneration){if([404,409].includes(e.status))$("#conflict").hidden=false;dirty();toast("Save not confirmed: "+e.message)}return false}
-    finally{saving=false;$("#save").disabled=false;savePromise=null}
+    finally{saving=false;$("#save").disabled=$("#revert").disabled=false;savePromise=null}
   });
   return savePromise;
 }
 $("#save").onclick=()=>saveCurrent();
-$("#revert").onclick=()=>{if(!saved)return;if(!$("#conflict").hidden){$("#reloadSaved").click();return}saveUnconfirmed=false;cur=parse(saved);render();dirty();toast("Changes undone")};
+$("#revert").onclick=async()=>{
+  if(!saved||saving)return;
+  if(!$("#conflict").hidden){$("#reloadSaved").click();return}
+  // A POST may already be durable even if its confirmation failed.
+  if(saveUnconfirmed){
+    if(await load(editing,true,false))toast("Reloaded saved profile");
+    return;
+  }
+  cur=parse(saved);render();dirty();toast("Changes undone");
+};
 /* ── export / import ── */
 $("#rename").onclick=async()=>{
   if(!saved){toast("Profile is still loading");return}
@@ -1466,7 +1475,7 @@ async function poll(){
       $("#conn").textContent=status.paused?"Paused · hold … 5 s to resume":status.connected?"Controller connected":"Controller not connected";
       $("#pauseBtn").textContent=status.paused?"Resume now":"Pause now";$("#pauseBtn").className=status.paused?"primary":""}
     paintBattery();
-    renderNow();paintLive(status.inputs>>>0);paintHap();paintGyro();
+    renderNow();paintLive(status.connected&&!status.paused?status.inputs>>>0:0);paintHap();paintGyro();
     if(!modeBusy&&$("#mode").value!==(status.override||""))$("#mode").value=status.override||"";
     pollDelay=300;
   }catch(e){lastConn="";$("#dot").classList.remove("on");$("#dot").classList.remove("paused");
@@ -1614,7 +1623,7 @@ async function paintHooks(){
   $("#ghOn").checked=v.saved===1||(v.saved!==0&&!!v.policy);
   const saved=v.saved===1?"on":v.saved===0?"off":"unknown";
   const route=["No feedback source available","Classic virtual controller","Game hooks"][v.feedback]||"Source unknown";
-  const detail=!v.policy?"Preferences take effect when game hooks are enabled.":
+  const detail=v.state===2&&!v.attached&&v.why?v.why:!v.policy?"Preferences take effect when game hooks are enabled.":
     !v.input&&!v.vibration?"No input or vibration requested.":
     v.attached?`Attached to ${name}. ${who} Vibration updates · ${v.vcalls||0}. `+
       (v.audio?(v.hap_ports||v.spk_ports?`Haptics ports · ${v.hap_ports}, speaker ports · ${v.spk_ports}, audio blocks · ${v.a_calls} (muted ${v.a_muted}). Haptics level · ${v.hap_l}/${v.hap_r}.`

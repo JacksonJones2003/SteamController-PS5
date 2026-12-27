@@ -285,6 +285,13 @@ int main(void) {
     int before_conflict=mutations;
     assert(request("POST /api/profile?id=default HTTP/1.1\r\nHost: localhost\r\nOrigin: http://localhost\r\nX-Profile-Revision: 0000000000000000\r\nContent-Type: text/plain;charset=UTF-8\r\nContent-Length: 7\r\n\r\nA=CROSS",out,sizeof(out))==409);
     assert(mutations==before_conflict);
+    assert(request("GET /api/profile?id=default HTTP/1.1\r\nHost: localhost\r\n\r\n",out,sizeof(out))==200);
+    char revision[17], conditional[512];
+    const char *version=strstr(out,"X-Profile-Revision: ");
+    assert(version && sscanf(version,"X-Profile-Revision: %16[0-9a-f]",revision)==1 && strlen(revision)==16);
+    snprintf(conditional,sizeof(conditional),"POST /api/profile?id=default HTTP/1.1\r\nHost: localhost\r\nOrigin: http://localhost\r\nX-Profile-Revision: %s\r\nContent-Type: text/plain;charset=UTF-8\r\nContent-Length: 7\r\n\r\nA=CROSS",revision);
+    assert(request(conditional,out,sizeof(out))==200 && mutations==before_conflict+1);
+    assert(strstr(out,"X-Profile-Revision: ") && strstr(out,"\r\n\r\nname=Default\n"));
     extra_profiles=85;
     assert(request("GET /api/profiles?after= HTTP/1.1\r\nHost: localhost\r\n\r\n",out,sizeof(out))==200);
     assert(strstr(out,"\"next\":\"00000000000000000000000000000032\""));

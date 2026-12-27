@@ -195,7 +195,7 @@ $(BUILD)/test_sc2_trigfx_state: test_sc2_trigfx_state.c ../payload/sc2_trigfx.c 
 	$(CC) $(CFLAGS) -Ihost_stubs -I../payload $(filter %.c,$^) -pthread -o $@
 
 $(BUILD)/test_sc2_haptics_queue: test_sc2_haptics_queue.c ../payload/sc2_haptics.c ../payload/steam_feedback.c ../payload/usb_resources.c ../payload/usb_session.c ../payload/usb_helpers.c | $(BUILD)
-	$(CC) $(CFLAGS) -DSC2_HAPTICS_TEST -Ihost_stubs -I../payload $(filter %.c,$^) -pthread -o $@
+	$(CC) $(CFLAGS) -D_DEFAULT_SOURCE -DSC2_HAPTICS_TEST -Ihost_stubs -I../payload $(filter %.c,$^) -pthread -o $@
 
 $(BUILD)/test_runtime_control: test_runtime_control.c ../payload/runtime_control.c | $(BUILD)
 	$(CC) $(CFLAGS) -I../payload $(filter %.c,$^) -pthread -o $@
@@ -281,4 +281,4 @@ $(BUILD)/test_hid_report_full: test_hid_report_full.c ../payload/hid_backend.c .
 
 
 $(BUILD)/test_sc2_link: test_sc2_link.c ../payload/controller_sc2.c ../payload/steam_protocol.c ../payload/steam_mapping.c ../payload/steam_motion.c ../payload/sc2_control.c ../payload/sc2_status.c ../payload/sc2_gyro.c ../payload/sc2_trigfx.c ../payload/sc2_binding.c ../payload/sc2_flick.c ../payload/runtime_control.c ../payload/vda_bind_policy.h | $(BUILD)
-	$(CC) $(CFLAGS) -DSC2_GYRO_TEST -ffunction-sections -fdata-sections -Ihost_stubs -I../payload $(filter %.c,$^) -pthread -lm $(SC2_SCAN_GC_SECTIONS) -o $@
+	$(CC) $(CFLAGS) -D_DEFAULT_SOURCE -DSC2_GYRO_TEST -ffunction-sections -fdata-sections -Ihost_stubs -I../payload $(filter %.c,$^) -pthread -lm $(SC2_SCAN_GC_SECTIONS) -o $@
