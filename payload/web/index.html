@@ -521,7 +521,7 @@ dialog.profile-guard::backdrop{background:#0009}
       </section>
       <section class="sec card" data-sec="pause" id="sec-pause">
         <div class="ch"><div><h3>Pause SteamController-PS5</h3><p>Hold the Steam Controller's <kbd>…</kbd> button for 5 seconds, anywhere (in a game or on the home screen), to pause SteamController-PS5: the Steam Controller stops sending input and your DualSense works exactly as normal. Hold it for 5 seconds again to resume. The controller gives a long buzz when pausing and a short one when resuming.</p></div></div>
-        <div class="body"><div class="btns"><button id="pauseBtn">Pause now</button></div></div>
+        <div class="body"><div class="btns"><button id="pauseBtn" disabled>Pause now</button></div></div>
       </section>
       <section class="sec card" data-sec="handoff" id="sec-handoff">
         <div class="ch"><div><h3>DualSense hand-off</h3><p>Hand the game to whichever controller you pick up. Experimental.</p></div></div>
@@ -1165,7 +1165,18 @@ document.addEventListener("keydown",e=>{
 /* ── profiles ── */
 const pname=id=>{const p=profiles.find(p=>p.id===id);return p?p.name:id};
 const plabel=p=>p.id==="default"?"Default (every game without its own)":`${p.name}${p.id!==p.name?" · "+p.id:""}`;
-function selectionCommitted(){ $("#prof").value=editing;syncHash(false) }
+// Keep the editor identifiable even when a list request failed or a deleted
+// profile still has a newer draft. Retire the temporary entry on navigation.
+function selectEditor(){
+  const select=$("#prof");
+  select.querySelector("option[data-temporary]")?.remove();
+  if(![...select.options].some(o=>o.value===editing)){
+    const option=new Option(cur.name||editing,editing);
+    option.dataset.temporary="";select.add(option);
+  }
+  select.value=editing;
+}
+function selectionCommitted(){selectEditor();syncHash(false)}
 function draftStamp(){return editing+"\0"+fmt(cur)}
 async function canLeaveProfile(){
   if($("#sheet").classList.contains("show")){toast("Finish or cancel the button edit before switching profiles");return false}
@@ -1195,7 +1206,7 @@ async function loadAuthorized(id,ticket,stamp,push=true){
     ++editorGeneration;editorRevision=revision;editing=id;
     $("#loadError").hidden=$("#conflict").hidden=true;
     cur=loaded;saved=fmt(cur);saveUnconfirmed=false;
-    $("#profileRecovery").hidden=true;$("#prof").value=id;$("#del").disabled=id==="default";render();
+    $("#profileRecovery").hidden=true;selectEditor();$("#del").disabled=id==="default";render();
     if(history.state?.profileLocation)history.replaceState(null,"",location.hash);
     syncHash(push);return true;
   }catch(e){if(ticket===navigationGeneration){selectionCommitted();$("#loadError").hidden=false;$("#retryLoad").onclick=()=>load(id);dirty();if(id==="default"&&e.status===500)$("#profileRecovery").hidden=false;toast("Profile load failed: "+e.message)}return false}
@@ -1235,10 +1246,7 @@ async function refreshList(){
   profiles=loaded;
   profiles.sort((a,b)=>a.id==="default"?-1:b.id==="default"?1:a.name.localeCompare(b.name));
   $("#prof").innerHTML=profiles.map(p=>`<option value="${esc(p.id)}">${esc(plabel(p))}</option>`).join("");
-  // A deleted profile may still have a newer draft. Keep it selectable so the
-  // user can save/recreate it instead of falsely selecting a different editor.
-  if(!profiles.some(p=>p.id===editing))$("#prof").add(new Option(cur.name||editing,editing));
-  $("#prof").value=editing;
+  selectEditor();
   $("#mode").innerHTML=`<option value="">Automatic per game</option>`+profiles.map(p=>`<option value="${esc(p.id)}">Always ${esc(p.name)}</option>`).join("");
   $("#mode").value=status.override||"";
 }
@@ -1332,10 +1340,16 @@ $("#dup").onclick=async()=>{
   if(name===null)return;
   const trimmed=name.trim()||id;
   if(new TextEncoder().encode(trimmed).length>=48){toast("Profile name must fit in 47 UTF-8 bytes");return}
+  const ticket=++navigationGeneration,stamp=draftStamp();
   try{
     const next=validatedProfile({...cur,name:trimmed});
     await api("/api/profile?id="+encodeURIComponent(id),{method:"POST",headers:{"X-Profile-Revision":"new"},body:profileWrite(next)});
-    await refreshList();await load(id,true);toast("Profile duplicated")
+    await refreshList();
+    if(!operationCurrent(ticket,stamp)){
+      if(ticket===navigationGeneration)toast("Copy created. Your newer edits are still open.");
+      return;
+    }
+    if(await loadAuthorized(id,ticket,stamp))toast("Profile duplicated")
   }catch(e){toast("Duplicate failed: "+e.message)}
 };
 $("#exp").onclick=()=>{
@@ -1374,12 +1388,21 @@ $("#del").onclick=async()=>{
   const stamp=draftStamp();
   try{
     const generation=editorGeneration;
-    await api("/api/delete?id="+encodeURIComponent(id),{method:"POST"});
+    await api("/api/delete?id="+encodeURIComponent(id),{method:"POST",headers:{"X-Profile-Revision":editorRevision}});
+    profiles=profiles.filter(p=>p.id!==id);
+    for(const select of [$("#prof"),$("#mode")]){
+      for(const option of [...select.options])if(option.value===id)option.remove();
+    }
+    selectEditor();
     if(generation===editorGeneration&&editing===id)editorRevision="new";
     await refreshList();
     if(operationCurrent(ticket,stamp))await loadAuthorized("default",ticket,stamp);
     toast("Deleted");
-  }catch(e){if(ticket===navigationGeneration){selectionCommitted();toast("Delete failed: "+e.message)}}
+  }catch(e){
+    if(ticket!==navigationGeneration)return;
+    if([404,409].includes(e.status))$("#conflict").hidden=false;
+    selectionCommitted();toast("Delete failed: "+e.message);
+  }
 };
 window.addEventListener("beforeunload",e=>{saveScroll();if(isDirty()||$("#sheet").classList.contains("show")){e.preventDefault();e.returnValue=""}});
 
@@ -1462,7 +1485,7 @@ function paintLive(live){
   $$(".row").forEach(r=>r.classList.toggle("live",!!(live&(1<<BITS.indexOf(r.dataset.k)))));
   if(fresh){const i=BITS.findIndex((_,i)=>fresh&(1<<i));if(i>=0)showCaption(BITS[i])}
 }
-let lastConn="",pollTimer=0,pollDelay=300,polling=false;
+let lastConn="",pollTimer=0,pollDelay=300,polling=false,pauseBusy=false;
 async function poll(){
   if(polling)return;
   if(document.hidden||(phoneClient&&!phoneToken)){pollTimer=0;return}
@@ -1481,16 +1504,19 @@ async function poll(){
   }catch(e){lastConn="";$("#dot").classList.remove("on");$("#dot").classList.remove("paused");
     status={offline:true};paintLive(0);paintGyro();paintHap();renderNow();
     $("#batt").hidden=true;lastBatt="";$("#conn").textContent="Backend offline";pollDelay=1200}
+  $("#pauseBtn").disabled=pauseBusy||!!status.offline;
   polling=false;pollTimer=setTimeout(poll,pollDelay);
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){clearTimeout(pollTimer);poll()}});
 
 $("#pauseBtn").onclick=async()=>{
-  const button=$("#pauseBtn");button.disabled=true;
+  const button=$("#pauseBtn");
+  if(button.disabled||status.offline||pauseBusy)return;
+  pauseBusy=true;button.disabled=true;
   try{const reply=await api("/api/pause?on="+(status.paused?0:1),{method:"POST"});
     toast(reply==="paused"?"Paused":"Resumed")}
   catch(e){toast(e.message||"Pause request failed")}
-  finally{button.disabled=false}
+  finally{pauseBusy=false;button.disabled=!!status.offline}
 };
 
 /* ── battery ── */
@@ -1607,10 +1633,19 @@ $("#logCopy").onclick=async()=>{
 };
 
 /* ── in-game hooks ── */
-let hooksBusy=false,modeBusy=false,hooksGeneration=0;
-async function paintHooks(){
+let hooksBusy=false,modeBusy=false,hooksGeneration=0,hooksRead=null;
+function paintHooks(){
   if(hooksBusy)return;
-  const ticket=++hooksGeneration;
+  // Share one GET across timer ticks. Only a mutation invalidates it.
+  if(hooksRead?.ticket===hooksGeneration)return hooksRead.promise;
+  const ticket=hooksGeneration;
+  const promise=readHooks(ticket).finally(()=>{
+    if(hooksRead?.ticket===ticket)hooksRead=null;
+  });
+  hooksRead={ticket,promise};
+  return promise;
+}
+async function readHooks(ticket){
   let v;try{v=JSON.parse(await api("/api/gamehooks"))}catch(e){
     if(ticket===hooksGeneration)$("#ghStatus").textContent="Game hooks status unavailable";
     return;

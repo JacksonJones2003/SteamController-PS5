@@ -110,6 +110,10 @@ int sc2_store_recover_default(void);
 /* 1 when the profile file exists (even if corrupt). */
 int sc2_store_exists(const char *id);
 int  sc2_store_delete(const char *id);
+/* Run the optional precondition under the writer lock immediately before unlink.
+ * Return zero to allow deletion. The callback must not re-enter the store. */
+typedef int (*sc2_profile_check_fn)(const sc2_profile_t *, void *);
+int sc2_store_delete_if(const char *id, sc2_profile_check_fn check, void *context);
 /* Calls cb for every saved profile id. */
 void sc2_store_list(void (*cb)(const char *id, const char *name, void *u), void *u);
 

@@ -315,11 +315,17 @@ static int snapshot_profile(const sc2_profile_t *p, profile_edit_t *edit) {
     return 0;
 }
 
+static int check_revision(const sc2_profile_t *p, void *context) {
+    profile_edit_t *edit = context;
+    if (snapshot_profile(p, edit)) return SC2_STORE_INVALID;
+    return strcmp(edit->revision, edit->expected) ? SC2_STORE_CONFLICT : 0;
+}
+
 static int patch_profile(sc2_profile_t *p, void *context) {
     profile_edit_t *edit = context;
     if (*edit->expected && strcmp(edit->expected, "new")) {
-        if (snapshot_profile(p, edit)) return -1;
-        if (strcmp(edit->revision, edit->expected)) return SC2_STORE_CONFLICT;
+        int result = check_revision(p, edit);
+        if (result) return result;
     }
     if (sc2_profile_parse_checked(edit->body, p, 0)) return -1;
     return snapshot_profile(p, edit);
@@ -654,8 +660,14 @@ static void dispatch(int fd, const webui_http_request_t *request_ptr, char *body
     if (route.id == WEBUI_ROUTE_DELETE) {
         if (get_id(&route, id) != 1) { REPLY_TXT(fd, 400, "bad id"); return; }
         if (!strcmp(id, "default")) { REPLY_TXT(fd, 409, "the default profile cannot be deleted"); return; }
-        if (!sc2_store_exists(id)) { REPLY_TXT(fd, 404, "profile not found"); return; }
-        if (sc2_store_delete(id) != 0) { REPLY_TXT(fd, 500, "profile delete failed"); return; }
+        if (strlen(request.profile_revision) != 16) {
+            REPLY_TXT(fd, 409, "Reload the profile before deleting"); return;
+        }
+        profile_edit_t edit = {.expected = request.profile_revision};
+        int result = sc2_store_delete_if(id, check_revision, &edit);
+        if (result == SC2_STORE_CONFLICT) { REPLY_TXT(fd, 409, "Profile changed elsewhere"); return; }
+        if (result == SC2_STORE_NOT_FOUND) { REPLY_TXT(fd, 404, "profile not found"); return; }
+        if (result) { REPLY_TXT(fd, 500, "profile delete failed"); return; }
         sc2_select_reload();
         REPLY_TXT(fd, 200, "deleted");
         return;

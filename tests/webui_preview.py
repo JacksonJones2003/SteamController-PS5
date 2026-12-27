@@ -106,6 +106,8 @@ class Preview(BaseHTTPRequestHandler):
             key = parse_qs(url.query).get('id', [''])[0]
             if key == 'default' or key not in PROFILES:
                 return self.respond('Invalid delete', code=400)
+            if self.headers.get('X-Profile-Revision') != revision(PROFILES[key]):
+                return self.respond('Profile changed elsewhere', 'text/plain', 409)
             del PROFILES[key]
             return self.respond('OK', 'text/plain')
         if url.path != '/api/profile':

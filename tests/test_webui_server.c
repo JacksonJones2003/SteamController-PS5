@@ -89,7 +89,13 @@ void sc2_profile_default(sc2_profile_t *p) { memset(p,0,sizeof(*p)); }
 int sc2_profile_parse_checked(const char *t,sc2_profile_t *p,int c) { (void)t;(void)p;(void)c;return 0; }
 int sc2_store_save(const char *id,const sc2_profile_t *p) { (void)id;(void)p;++mutations;return 0; }
 int sc2_profile_format(const sc2_profile_t *p,char *o,size_t n) { (void)p;return snprintf(o,n,"name=Default\n"); }
-int sc2_store_delete(const char *id) { (void)id;++mutations;return 0; }
+int sc2_store_delete_if(const char *id, sc2_profile_check_fn check, void *context) {
+    sc2_profile_t current;
+    int result=sc2_store_load(id,&current);
+    if (!result) result=check(&current,context);
+    if (!result) ++mutations;
+    return result;
+}
 void sc2_select_reload(void) {}
 void sc2_select_override(const char *id) { (void)id; }
 int game_hooks_set(int a,int b,int c) { (void)a;(void)b;(void)c; return 0; }
@@ -358,7 +364,11 @@ int main(void) {
     assert(request("POST /api/profile?id=default HTTP/1.1\r\nHost: localhost\r\nOrigin: http://localhost\r\nContent-Type: text/plain;charset=UTF-8\r\nContent-Length: 20\r\n\r\nname=Default\nA=CROSS",out,sizeof(out))==200);
     int mutations_before=mutations;
     assert(request("POST /api/delete?id=default HTTP/1.1\r\nHost: localhost\r\nOrigin: http://localhost\r\nContent-Length: 0\r\n\r\n",out,sizeof(out))==409);
-    assert(request("POST /api/delete?id=game HTTP/1.1\r\nHost: localhost\r\nOrigin: http://localhost\r\nContent-Length: 0\r\n\r\n",out,sizeof(out))==200);
+    assert(request("POST /api/delete?id=game HTTP/1.1\r\nHost: localhost\r\nOrigin: http://localhost\r\nContent-Length: 0\r\n\r\n",out,sizeof(out))==409);
+    assert(request("POST /api/delete?id=game HTTP/1.1\r\nHost: localhost\r\nOrigin: http://localhost\r\nX-Profile-Revision: 0000000000000000\r\nContent-Length: 0\r\n\r\n",out,sizeof(out))==409);
+    assert(mutations==mutations_before);
+    snprintf(conditional,sizeof(conditional),"POST /api/delete?id=game HTTP/1.1\r\nHost: localhost\r\nOrigin: http://localhost\r\nX-Profile-Revision: %s\r\nContent-Length: 0\r\n\r\n",revision);
+    assert(request(conditional,out,sizeof(out))==200);
     assert(mutations==mutations_before+1);
     assert(request("GET /api/log HTTP/1.1\r\nHost: localhost\r\n\r\n",out,sizeof(out))==200);
     assert(request("GET /api/log?prev=2 HTTP/1.1\r\nHost: localhost\r\n\r\n",out,sizeof(out))==400);

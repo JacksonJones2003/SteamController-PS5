@@ -111,6 +111,11 @@ static void release_writers(void) {
     pthread_mutex_unlock(&gate_lock);
 }
 
+static int same_map(const sc2_profile_t *current, void *context) {
+    const sc2_profile_t *expected = context;
+    return memcmp(current->map, expected->map, sizeof(current->map)) ? SC2_STORE_CONFLICT : 0;
+}
+
 static int update_button(sc2_profile_t *p, void *context) {
     int input = (int)(intptr_t)context;
     p->map[input] = SCE_PAD_BUTTON_PS;
@@ -272,6 +277,10 @@ int main(void) {
     CHECK(pthread_join(threads[1], &patch_result) == 0 && patch_result == NULL);
     CHECK(sc2_store_load("patch", &loaded) == 0);
     CHECK(loaded.map[IN_A] == SCE_PAD_BUTTON_PS && loaded.map[IN_B] == SCE_PAD_BUTTON_PS);
+    CHECK(sc2_store_delete_if("patch",same_map,&original)==SC2_STORE_CONFLICT);
+    CHECK(sc2_store_load("patch",&loaded)==0 && loaded.map[IN_B]==SCE_PAD_BUTTON_PS);
+    CHECK(sc2_store_delete_if("patch",same_map,&loaded)==0);
+    CHECK(sc2_store_delete_if("patch",same_map,&loaded)==SC2_STORE_NOT_FOUND);
     unlink(SC2_DIR "/pipe.ini");
     CHECK(mkfifo(SC2_DIR "/pipe.ini", 0600) == 0);
     alarm(3);

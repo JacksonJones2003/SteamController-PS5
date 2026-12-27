@@ -591,14 +591,25 @@ int sc2_store_exists(const char *id) {
 }
 
 int sc2_store_delete(const char *id) {
-    if (!sc2_store_valid_id(id) || !strcmp(id, "default")) return -1;
+    return sc2_store_delete_if(id, NULL, NULL);
+}
+
+int sc2_store_delete_if(const char *id, sc2_profile_check_fn check, void *context) {
+    if (!sc2_store_valid_id(id) || !strcmp(id, "default")) return SC2_STORE_INVALID;
     char path[128]; snprintf(path, sizeof(path), SC2_DIR "/%s.ini", id);
     pthread_mutex_lock(&g_store_lock);
 #ifdef SC2_PROFILE_STORE_TEST
     extern void sc2_profile_test_store_critical_enter(void);
     sc2_profile_test_store_critical_enter();
 #endif
-    int result = unlink(path);
+    int result = 0;
+    if (check) {
+        sc2_profile_t current;
+        result = sc2_store_load(id, &current);
+        if (!result) result = check(&current, context);
+    }
+    if (!result && unlink(path) != 0)
+        result = errno == ENOENT ? SC2_STORE_NOT_FOUND : SC2_STORE_IO_ERROR;
     pthread_mutex_unlock(&g_store_lock);
     return result;
 }
