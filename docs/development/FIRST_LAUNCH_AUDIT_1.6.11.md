@@ -1,5 +1,7 @@
 # Первый запуск, ярлык и телефон · 27 декабря 2026
 
+Исправления F204–F207 вошли в [v1.6.12-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.12-experimental). [Инструкция для этой версии](LOADING.md) · [Проверка релиза](DEV_RELEASE.md). Испытания на PS5 не проводились.
+
 **На хосте весь путь от пустого рабочего каталога до сохранения с телефона пройден.** Установка в системную оболочку PS5 и запуск через настоящий ярлык остаются BLOCKED. Проверены [опубликованный тег](https://github.com/MNeroba/SteamController-PS5/tree/6a707e01cfbef0458643e4b9957604a2634a3965) и локальные исправления F197–F203 в `d45cec69b36a74ae55db3f0af2006b56bd57ce06`. [Протокол](../../project-memory/TEST_LOG.md#first-launch-1611).
 
 ## F204–F207 исправлены локально

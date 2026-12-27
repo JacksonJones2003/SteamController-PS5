@@ -1,5 +1,11 @@
 # Project memory — current continuation entry
 
+## 2026-12-27 — v1.6.12-experimental published
+
+GitHub published [v1.6.12-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.12-experimental) at 2026-12-27T13:25:50Z from `24fd7fef31e13db1d49a8678d3ca729ea6af8e1f` through [DEV workflow 52114879775](https://github.com/MNeroba/SteamController-PS5/actions/runs/52114879775). The tag resolves to that commit. All seven downloads match their GitHub digests. The single ELF is 2,374,216 bytes with SHA-256 `67c24c371215c050cdff08157bf71b71ced187795db0338f05b7b79e71e123af`. The checksum file, Payload Manager metadata, embedded version and source SHA match.
+
+F197–F207 are included. For the next source change, run `make -C tests clean test && make -C tests sanitize && python3 payload/gen_html.py && bash scripts/run_webui_browser.sh`. Keep physical console testing on hold.
+
 ## 2026-12-27 — local fixes and first launch
 
 [F197–F203](../docs/development/RELEASE_AUDIT_1.6.11.md) and [F204–F207](../docs/development/FIRST_LAUNCH_AUDIT_1.6.11.md) fixed locally through 1aa2b0464827cc11b746de9662229b48a22fab0a. [Host and build evidence](TEST_LOG.md#fix-204-207). Published v1.6.11-experimental remains at 6a707e0. To repeat the first-launch checks, run `make -C tests test` then `bash scripts/run_webui_browser.sh`. For mobile WebKit replay see the README in `output/playwright/fixes-F204-F207.zip`. Hardware validation remains BLOCKED by owner instruction. No version bump or release requested.

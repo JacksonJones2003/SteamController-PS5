@@ -1,5 +1,7 @@
 # Повторный аудит 1.6.11-experimental · 27 декабря 2026
 
+Исправления F197–F203 вошли в [v1.6.12-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.12-experimental). [Инструкция для этой версии](LOADING.md) · [Проверка релиза](DEV_RELEASE.md). Испытания на PS5 не проводились.
+
 ## Локальные исправления F197–F203
 
 Исправления проверены на `d45cec69b36a74ae55db3f0af2006b56bd57ce06`. Опубликованная 1.6.11 не менялась. [Протокол](../../project-memory/TEST_LOG.md#fix-197-203) · [Проверка первого запуска](FIRST_LAUNCH_AUDIT_1.6.11.md). Строки в таблице относятся к исправленному коду в payload/.

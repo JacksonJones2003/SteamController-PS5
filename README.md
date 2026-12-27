@@ -4,7 +4,7 @@
 
 ![Steam Controller on PS5. A Steam Controller 2026 connects through the payload as a virtual DualSense.](docs/images/remap/hero.png)
 
-[![Download v1.6.11 Experimental](https://img.shields.io/badge/Download-v1.6.11_Experimental-4f73db)](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.11-experimental)
+[![Download v1.6.12 Experimental](https://img.shields.io/badge/Download-v1.6.12_Experimental-4f73db)](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.12-experimental)
 [![USB-C and Valve Puck](https://img.shields.io/badge/Connection-USB--C_%2B_Valve_Puck-267a68)](#quick-start)
 [![GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-8555b6)](LICENSE)
 
@@ -54,7 +54,7 @@ The host preview shows the current source. The four separate views highlight eve
 
 ## Quick start
 
-1. Download the current experimental ELF and its matching checksum. [ELF](https://github.com/MNeroba/SteamController-PS5/releases/download/dev/v1.6.11-experimental/SteamController-PS5-v1.6.11-experimental.elf) · [SHA-256 file](https://github.com/MNeroba/SteamController-PS5/releases/download/dev/v1.6.11-experimental/SteamController-PS5-v1.6.11-experimental.elf.sha256)
+1. Download the current experimental ELF and its matching checksum. [ELF](https://github.com/MNeroba/SteamController-PS5/releases/download/dev/v1.6.12-experimental/SteamController-PS5-v1.6.12-experimental.elf) · [SHA-256 file](https://github.com/MNeroba/SteamController-PS5/releases/download/dev/v1.6.12-experimental/SteamController-PS5-v1.6.12-experimental.elf.sha256)
 2. Verify the checksum, keep your native DualSense handy, and load the ELF with your compatible development loader. [Loading guide](docs/development/LOADING.md)
 3. Wait for the WebUI ready message and connect your Steam Controller over USB-C or through the official Puck. The ELF includes the interface and icon and creates the Default profile on first launch.
 4. Open **Media → Steam Controller Settings**. After a reboot, start the ELF again before opening the tile. The tile opens settings for a running payload.

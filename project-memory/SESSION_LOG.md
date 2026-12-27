@@ -1786,3 +1786,7 @@ Implemented local console creation and one-tap numeric saves in 66f3f9d, bounded
 ## 2026-12-27 UTC — v1.6.12-experimental preparation
 
 Owner requested a prerelease after CI. Updated version, metadata, workflow inputs, README, loading guide and changelog for F197–F207. Keep download links on the last verified tag until the selected commit passes push checks, manual DEV gates and remote asset verification. Physical tests remain NOT_RUN.
+
+## 2026-12-27 UTC — v1.6.12-experimental published
+
+GitHub published [v1.6.12-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.12-experimental) at 2026-12-27T13:25:50Z from `24fd7fef31e13db1d49a8678d3ca729ea6af8e1f` through [DEV workflow 52114879775](https://github.com/MNeroba/SteamController-PS5/actions/runs/52114879775). The tag resolves to that commit. All seven downloads match their GitHub digests. The single ELF is 2,374,216 bytes with SHA-256 `67c24c371215c050cdff08157bf71b71ced187795db0338f05b7b79e71e123af`. The checksum file, Payload Manager metadata, embedded version and source SHA match. F197–F207 included. Physical testing NOT_RUN. Updated verified download links after publication.
