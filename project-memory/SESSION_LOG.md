@@ -1676,3 +1676,7 @@ Applied F127–F138 in small local commits through `61b0042d58d007b35e3361f42572
 ## 2026-12-27 — v1.6.6-experimental release preparation
 
 Owner authorized a new experimental prerelease after CI success. Updated the payload version, manager metadata, workflow input, changelog and bundled guide. Local changelog, DEV packaging and stable gate fixtures passed. Select the exact tested source through the manual DEV workflow. Publication pending GitHub acknowledgement. Physical PS5 NOT_RUN.
+
+## 2026-12-27 — v1.6.6-experimental published
+
+GitHub published [v1.6.6-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.6-experimental) at 2026-12-27T08:28:39Z from `93c04c4407ff68bb1305821bdbc31f0c1ce56764` through [DEV workflow 52081168667](https://github.com/MNeroba/SteamController-PS5/actions/runs/52081168667). The tag resolves to the selected source. All seven downloaded assets matched their GitHub digests. The single ELF is 2,331,296 bytes with SHA-256 `aa1f1ed7e9869716a2a1479db3ff5dce893856d98734cddf1af1f26f8bc6aa46`. The checksum file, Payload Manager metadata, embedded version and source SHA match. Physical PS5 verification remains NOT_RUN. The stable release gate and firmware compatibility status are unchanged. For the next source change, run `make -C tests clean test && make -C tests sanitize && python3 payload/gen_html.py && bash scripts/run_webui_browser.sh`. Keep physical checks on hold until requested.

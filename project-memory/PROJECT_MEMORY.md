@@ -1,5 +1,9 @@
 # Project memory — current continuation entry
 
+## 2026-12-27 — v1.6.6-experimental published
+
+[v1.6.6-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.6-experimental) is the current experimental build from `93c04c4407ff68bb1305821bdbc31f0c1ce56764`. See [current status](CURRENT_STATUS.md) and [release evidence](../docs/development/DEV_RELEASE.md). Physical PS5 verification remains NOT_RUN. The stable release gate and firmware compatibility status are unchanged.
+
 ## 2026-12-27 — local correction pass completed
 
 The audited runtime is superseded locally by `61b0042d58d007b35e3361f42572d487910797d8`. See [ADR-075](DECISIONS.md), [results](TEST_LOG.md#local-fixes-2026-12-27) and [current status](CURRENT_STATUS.md). P0-RUNTIME-POLICY-01 and P0-LINK-NEUTRAL-01 are resolved at host level. All F129–138 have local changes. No remote publication or console verification. After any edits rerun the offline checks in CURRENT_STATUS before considering another build.

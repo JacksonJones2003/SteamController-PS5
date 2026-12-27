@@ -1,13 +1,8 @@
 # Documentation
 
-[2026-12-27 release audit (Russian)](development/RELEASE_AUDIT_2026-12-27.md) records two new DEV blockers on the v1.6.5 code and host reproductions. Published assets are unchanged.
+The [v1.6.6-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.6-experimental) prerelease includes the fixes from the [December release audit (Russian)](development/RELEASE_AUDIT_2026-12-27.md). See the [changelog](../CHANGELOG.md) for user-facing changes and the [Issue #12 audit](development/ISSUE12_REGRESSION_AUDIT_2026-12-01.md) for earlier startup fixes. Physical PS5 behavior remains unverified.
 
-Published **v1.6.5-experimental**: [loading and first-run tile](development/LOADING.md), [Issue #12 regression audit](development/ISSUE12_REGRESSION_AUDIT_2026-12-01.md), [mechanism audit and fixes](development/MECHANISM_AUDIT_2026-11-27.md), [raw-HID contract and safety policy](development/RAW_HID_REPORT.md). The previous 1.0.0 receipt remains historical.
-
-The [v1.6.5-experimental prerelease](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.5-experimental) fixes the identified first-run source regression. FW 13.60 hardware behavior remains unverified.
-
-
-Start with the [project overview](../README.md) and [current status](../project-memory/CURRENT_STATUS.md). Current published prerelease: [v1.6.5-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.5-experimental). [Loading](development/LOADING.md), [build](BUILDING.md), [tile](development/SETTINGS_TILE.md) and [VDA/storage checklist](development/VDA_PENDING.md) describe the current version. Dated reviews and archived specifications retain the versions and results they actually reviewed.
+Start with the [project overview](../README.md) and [current status](../project-memory/CURRENT_STATUS.md). [Loading](development/LOADING.md), [build](BUILDING.md), [tile](development/SETTINGS_TILE.md) and [VDA/storage checklist](development/VDA_PENDING.md) describe the current version. Dated reviews and archived specifications retain the versions and results they actually reviewed.
 
 | Area | Read |
 | --- | --- |
