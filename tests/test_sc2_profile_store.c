@@ -263,6 +263,8 @@ int main(void) {
     CHECK(sc2_store_load("integrity", &loaded) == 0 && memcmp(&original, &loaded, sizeof(original)) == 0);
     /* Both real callers now hold the store lock through load/patch/save. */
     CHECK(sc2_store_save("patch", &original) == 0);
+    CHECK(sc2_store_update_mode("patch",update_button,(void*)(intptr_t)IN_A,SC2_CREATE)==SC2_STORE_CONFLICT);
+    CHECK(sc2_store_update_mode("absent",update_button,(void*)(intptr_t)IN_A,SC2_EXISTING)==SC2_STORE_CONFLICT);
     CHECK(pthread_create(&threads[0], NULL, patch_button, (void *)(intptr_t)IN_A) == 0);
     CHECK(pthread_create(&threads[1], NULL, patch_button, (void *)(intptr_t)IN_B) == 0);
     void *patch_result;

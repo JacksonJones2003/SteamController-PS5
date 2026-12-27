@@ -73,10 +73,17 @@ int sc2_haptic_rumble_for(uint16_t l,uint16_t r,int ms) { (void)l;(void)r;(void)
 void sc2_select_status(char *t,char *a,char *o) { *t=0;strcpy(a,"default");*o=0; }
 void sc2_select_title_name(char *o,size_t n) { if(n)*o=0; }
 void sc2_select_active_name(char *o,size_t n) { if(n)*o=0; }
-int sc2_store_valid_id(const char *id) { return !strcmp(id,"default")||!strcmp(id,"game"); }
+int sc2_store_valid_id(const char *id) { return strlen(id)==32||!strcmp(id,"default")||!strcmp(id,"game"); }
 int sc2_store_exists(const char *id) { return sc2_store_valid_id(id); }
+static int extra_profiles;
 void sc2_store_list(void (*cb)(const char*,const char*,void*),void *u) { cb("default","Default",u); }
-int sc2_store_load(const char *id,sc2_profile_t *p) { (void)id; memset(p,0,sizeof(*p));return 0; }
+int sc2_store_ids(void (*cb)(const char*,void*),void *u) {
+    cb("default",u);
+    for(int i=extra_profiles;i>0;i--) {
+        char id[33];snprintf(id,sizeof(id),"%032d",i);
+        cb(id,u);
+    } return 0; }
+int sc2_store_load(const char *id,sc2_profile_t *p) { (void)id; memset(p,0,sizeof(*p)); memset(p->name,'A',47);return 0; }
 void sc2_active_get(sc2_profile_t *p) { memset(p,0,sizeof(*p)); }
 void sc2_profile_default(sc2_profile_t *p) { memset(p,0,sizeof(*p)); }
 int sc2_profile_parse_checked(const char *t,sc2_profile_t *p,int c) { (void)t;(void)p;(void)c;return 0; }
@@ -273,6 +280,16 @@ int main(void) {
         assert(request(hostreq,out,sizeof(out))==403);
     }
     assert(pthread_join(g_tile_thread,NULL)==0);g_tile_thread_started=0;
+
+    int before_conflict=mutations;
+    assert(request("POST /api/profile?id=default HTTP/1.1\r\nHost: localhost\r\nOrigin: http://localhost\r\nX-Profile-Revision: 0000000000000000\r\nContent-Type: text/plain;charset=UTF-8\r\nContent-Length: 7\r\n\r\nA=CROSS",out,sizeof(out))==409);
+    assert(mutations==before_conflict);
+    extra_profiles=85;
+    assert(request("GET /api/profiles?after= HTTP/1.1\r\nHost: localhost\r\n\r\n",out,sizeof(out))==200);
+    assert(strstr(out,"\"next\":\"00000000000000000000000000000032\""));
+    assert(request("GET /api/profiles?after=00000000000000000000000000000064 HTTP/1.1\r\nHost: localhost\r\n\r\n",out,sizeof(out))==200);
+    assert(strstr(out,"\"next\":\"\"") && strstr(out,"\"id\":\"default\""));
+    extra_profiles=0;
     assert(tile_requests==1 && tile_global_requests==0);
     assert(request("POST /api/gamehooks?hooks=1 HTTP/1.1\r\nHost: localhost\r\nOrigin: http://localhost\r\nContent-Length: 0\r\n\r\n",out,sizeof(out))==200);
     assert(hooks_toggle_calls == 1 && hooks_toggle_value == 1);
@@ -393,7 +410,8 @@ int main(void) {
     return 0;
 }
 
-int sc2_store_update(const char *id, sc2_profile_update_fn fn, void *context) {
- sc2_profile_t p; sc2_profile_default(&p); if(fn(&p,context))return -1; return sc2_store_save(id,&p);
+int sc2_store_update_mode(const char *id, sc2_profile_update_fn fn, void *context, sc2_store_mode_t mode) {
+ (void)mode;
+ sc2_profile_t p; sc2_profile_default(&p); int r=fn(&p,context);if(r)return r; return sc2_store_save(id,&p);
 }
 int sc2_store_recover_default(void) { return -1; }

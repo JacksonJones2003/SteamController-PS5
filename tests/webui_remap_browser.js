@@ -179,9 +179,29 @@ async (page) => {
   await page.evaluate(()=>load('PPSA00001',true));releaseOther();await page.waitForFunction(()=>!saving);
   auditCheck(await page.evaluate(()=>editing==='PPSA00001'&&cur.A==='SQUARE'&&!isDirty()),'late save readback cannot replace a different profile');
   await page.unroute('**/api/profile?id=default');await page.evaluate(()=>load('default',true));
+  const defaultPath='http://127.0.0.1:8765/api/profile?id=default';
+  const writeOther=async()=>page.request.post(defaultPath,{data:'DEADZONE=24\n'});
+  await page.route('**/api/profile?id=default',async route=>{
+    if(route.request().method()==='GET')await writeOther();
+    await route.continue();
+  });
+  await page.evaluate(()=>{cur.DEADZONE='17';render();return saveCurrent()});
+  auditCheck(await page.evaluate(()=>!$('#conflict').hidden&&isDirty()&&cur.DEADZONE==='17'),'concurrent overwrite during readback preserves the draft');
+  await page.unroute('**/api/profile?id=default');
+  const stale=page.waitForResponse(r=>r.url()===defaultPath&&r.status()===409);
+  await page.evaluate(()=>saveCurrent());await stale;
+  auditCheck((await (await page.request.get(defaultPath)).text()).includes('DEADZONE=24'),'stale retry cannot overwrite another editor');
+  await page.evaluate(()=>load('default',true));
+  await page.route('**/api/profiles?*',r=>r.fulfill({status:500,body:'unavailable'}));
+  await page.reload();await page.waitForFunction(()=>saved!==''&&!$('#listError').hidden);
+  auditCheck(await page.evaluate(()=>editing==='default'&&cur.DEADZONE==='24'),'list failure still loads Default');
+  await page.unroute('**/api/profiles?*');
+  await page.evaluate(()=>{cur.DEADZONE='18';render();return refreshList()});
+  auditCheck(await page.evaluate(()=>$('#listError').hidden&&profiles.length>=2&&cur.DEADZONE==='18'&&isDirty()),'retry restores the list without replacing drafts');
+  await page.evaluate(()=>load('default',true));
   // Production POST merges into the previous profile. Missing optional fields
   // must be transmitted as explicit tombstones to persist an editor clear.
-  await page.evaluate(()=>{cur['B.long']='PS';cur['B.toggle']='1';cur['B.turbo']='1';cur['LT.full']='L1';render()});
+  await page.evaluate(()=>{window.confirm=()=>true;cur['B.long']='PS';cur['B.toggle']='1';cur['B.turbo']='1';cur['LT.full']='L1';render()});
   await page.locator('#save').click();await page.waitForFunction(()=>!saving);
   auditCheck(await page.evaluate(()=>cur['B.toggle']==='1'&&cur['B.turbo']!=='1'),'Save applies the shared Turbo/Toggle validation');
   await page.locator('#impFile').setInputFiles({name:'clear.ini',mimeType:'text/plain',buffer:Buffer.from('B=CIRCLE\nB.long=NONE\nB.toggle=0\nB.turbo=0\nLT.full=NONE\n')});

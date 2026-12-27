@@ -42,6 +42,7 @@ static const route_path_t routes[] = {
 static const char *const no_params[] = {NULL};
 static const char *const icon_params[] = {"id", NULL};
 static const char *const haptic_params[] = {"kind", "via", NULL};
+static const char *const page_params[] = {"after", NULL};
 static const char *const id_params[] = {"id", NULL};
 static const char *const gamehook_params[] = {"input", "vibration", "audio", "mode", "hooks", NULL};
 static const char *const on_params[] = {"on", NULL};
@@ -51,6 +52,7 @@ static const char *const log_params[] = {"prev", NULL};
 
 static const char *const *allowed_params(webui_route_id_t route) {
     switch (route) {
+        case WEBUI_ROUTE_PROFILES: return page_params;
         case WEBUI_ROUTE_ICON: return icon_params;
         case WEBUI_ROUTE_HAPTIC: return haptic_params;
         case WEBUI_ROUTE_PROFILE:
@@ -68,7 +70,6 @@ static const char *const *allowed_params(webui_route_id_t route) {
         case WEBUI_ROUTE_RECOVER_DEFAULT:
         case WEBUI_ROUTE_INDEX:
         case WEBUI_ROUTE_STATUS:
-        case WEBUI_ROUTE_PROFILES:
         case WEBUI_ROUTE_GAMES: return no_params;
         case WEBUI_ROUTE_NOT_FOUND:
         default: return NULL;

@@ -25,6 +25,7 @@ typedef struct {
     size_t content_length;
     int has_authorization;
     int has_host;
+    char profile_revision[17];
     int has_origin;
     int has_content_type;
     int has_content_length;

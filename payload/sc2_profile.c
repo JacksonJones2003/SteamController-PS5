@@ -534,10 +534,16 @@ int sc2_store_save(const char *id, const sc2_profile_t *p) {
 }
 
 int sc2_store_update(const char *id, sc2_profile_update_fn update, void *context) {
+    return sc2_store_update_mode(id,update,context,SC2_UPSERT);
+}
+
+int sc2_store_update_mode(const char *id, sc2_profile_update_fn update, void *context, sc2_store_mode_t mode) {
     if(!id||!update)return SC2_STORE_INVALID;
     pthread_mutex_lock(&g_store_lock);
     sc2_profile_t profile;
     int result=sc2_store_load(id,&profile);
+    if ((mode == SC2_CREATE && result == 0) ||
+        (mode == SC2_EXISTING && result == SC2_STORE_NOT_FOUND)) result = SC2_STORE_CONFLICT;
     if(result==SC2_STORE_NOT_FOUND){sc2_profile_default(&profile);result=0;}
     if(!result)result=update(&profile,context);
     if(!result)result=store_save_locked(id,&profile);
@@ -597,23 +603,41 @@ int sc2_store_delete(const char *id) {
     return result;
 }
 
-void sc2_store_list(void (*cb)(const char *, const char *, void *), void *u) {
+int sc2_store_ids(void (*cb)(const char *, void *), void *u) {
     int dir = profile_directory();
-    if (dir < 0) return;
+    if (dir < 0) return -1;
     close(dir);
     DIR *d = opendir(SC2_DIR);
-    if (!d) return;
-    struct dirent *e;
-    while ((e = readdir(d))) {
+    if (!d) return -1;
+    for (;;) {
+        errno = 0;
+        struct dirent *e = readdir(d);
+        if (!e) break;
         size_t n = strlen(e->d_name);
         if (n < 5 || strcmp(e->d_name + n - 4, ".ini")) continue;
         char id[SC2_ID_MAX + 1];
         if (n - 4 > SC2_ID_MAX) continue;
         memcpy(id, e->d_name, n - 4); id[n - 4] = 0;
-        sc2_profile_t p;
-        if (sc2_store_load(id, &p) == 0) cb(id, p.name, u);
+        if (sc2_store_valid_id(id)) cb(id, u);
     }
-    closedir(d);
+    int failed = errno != 0;
+    return closedir(d) || failed ? -1 : 0;
+}
+
+typedef struct {
+    void (*cb)(const char *, const char *, void *);
+    void *user;
+} profile_list_t;
+
+static void list_profile(const char *id, void *context) {
+    profile_list_t *list = context;
+    sc2_profile_t p;
+    if (!sc2_store_load(id, &p)) list->cb(id, p.name, list->user);
+}
+
+void sc2_store_list(void (*cb)(const char *, const char *, void *), void *u) {
+    profile_list_t list = {cb, u};
+    sc2_store_ids(list_profile, &list);
 }
 
 /* ── per-game selection ───────────────────────────────────────────────── */

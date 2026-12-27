@@ -373,13 +373,17 @@ dialog.profile-guard::backdrop{background:#0009}
 
   <!-- REMAP -->
   <section id="tab-remap" role="tabpanel" aria-labelledby="tabbtn-remap">
+    <div id="listError" role="alert" class="card" hidden>Profile list unavailable. <button id="retryList">Retry list</button></div>
+    <div id="loadError" role="alert" class="card" hidden>Profile unavailable. <button id="retryLoad">Retry loading</button></div>
+    <div id="conflict" role="alert" class="card" hidden>Profile changed or deleted elsewhere. Your draft is still here.
+      <button id="keepDraft">Export draft</button> <button id="reloadSaved">Reload saved version</button></div>
     <div id="profileRecovery" class="card" hidden><b>Default profile cannot be read</b><p>Recover compiled defaults and preserve the damaged file as a backup. Other game profiles are kept.</p><button id="recoverDefault">Recover Default</button></div>
 
     <div class="card pbar">
       <label class="field"><span>Editing</span><select id="prof" aria-label="Profile to edit"></select></label>
       <label class="field use-profile"><span>Use</span><select id="mode" aria-label="Which profile the controller uses"></select></label>
       <div class="pacts">
-        <span class="pstate" id="pstate">Saved</span>
+        <span class="pstate" id="pstate" role="status">Loading…</span>
         <button id="rename" class="ghost" title="Rename this profile">Rename</button>
         <button id="dup" class="ghost" title="Create a new profile from this one">Duplicate</button>
         <button id="exp" class="ghost" title="Download this profile as a file">Export</button>
@@ -676,7 +680,7 @@ function outputLabel(k){return PS_SYMBOLS[k]|| (k==="TOUCHPAD"?"Touchpad click":
 function outputAccessibleLabel(k){return PS_SYMBOLS[k]?`${OUTNAME[k]} (${PS_SYMBOLS[k]})`:outputLabel(k)}
 function outputChoice(k){return PS_SYMBOLS[k]?esc(outputLabel(k)):`${outputIcon(k)}${esc(outputLabel(k))}`}
 
-let cur={}, saved="", editing="default", profiles=[], status={}, games=[], sheetKey=null,saveUnconfirmed=false;
+let editorRevision="",cur={}, saved="", editing="default", profiles=[], status={}, games=[], sheetKey=null,saveUnconfirmed=false;
 let navigationGeneration=0,editorGeneration=0,listGeneration=0,guardPromise=null,savePromise=null;
 const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -750,11 +754,18 @@ async function api(path,opt={}){
   const r=await authorizedFetch(path,opt),t=await r.text();
   if(!r.ok){const error=new Error(t);error.status=r.status;throw error}return t;
 }
+async function fetchProfile(path,opt={}){
+  const res=await authorizedFetch(path,opt),text=await res.text();
+  if(!res.ok)throw Object.assign(new Error(text),{status:res.status});
+  const profile=serverProfile(text),revision=res.headers.get("X-Profile-Revision");
+  if(!/^[a-f0-9]{16}$/.test(revision||""))throw new Error("Missing profile revision");
+  return {profile,revision,text};
+}
 function isDirty(){return saveUnconfirmed||(saved!==""&&fmt(cur)!==saved)}
 function dirty(){const d=isDirty();const bar=$("#savebar");bar.classList.toggle("show",d);
   if(d)bar.removeAttribute("inert");else bar.setAttribute("inert","");
   bar.setAttribute("aria-hidden",d?"false":"true");$("#saveName").textContent=pname(editing);
-  const s=$("#pstate");s.textContent=saveUnconfirmed?"Save not confirmed":d?"Unsaved changes":"Saved";s.classList.toggle("dirty",d)}
+  const s=$("#pstate");s.textContent=!saved?($("#loadError").hidden?"Loading…":"Not loaded"):saveUnconfirmed?"Save not confirmed":d?"Unsaved changes":"Saved";s.classList.toggle("dirty",d||!saved)}
 
 /* ── storage (optional: the page works without it) ── */
 const store=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}, recall=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
@@ -1177,13 +1188,15 @@ async function canLeaveProfile(){
 function operationCurrent(ticket,stamp){return ticket===navigationGeneration&&stamp===draftStamp()&&!$("#sheet").classList.contains("show")}
 async function loadAuthorized(id,ticket,stamp,push=true){
   try{
-    const loaded=serverProfile(await api("/api/profile?id="+encodeURIComponent(id),{cache:"no-store"}));
+    const {profile:loaded,revision}=await fetchProfile("/api/profile?id="+encodeURIComponent(id),{cache:"no-store"});
     if(!operationCurrent(ticket,stamp))return false;
-    ++editorGeneration;editing=id;cur=loaded;saved=fmt(cur);saveUnconfirmed=false;
+    ++editorGeneration;editorRevision=revision;editing=id;
+    $("#loadError").hidden=$("#conflict").hidden=true;
+    cur=loaded;saved=fmt(cur);saveUnconfirmed=false;
     $("#profileRecovery").hidden=true;$("#prof").value=id;$("#del").disabled=id==="default";render();
     if(history.state?.profileLocation)history.replaceState(null,"",location.hash);
     syncHash(push);return true;
-  }catch(e){if(ticket===navigationGeneration){selectionCommitted();if(id==="default"&&e.status===500)$("#profileRecovery").hidden=false;toast("Profile load failed: "+e.message)}return false}
+  }catch(e){if(ticket===navigationGeneration){selectionCommitted();$("#loadError").hidden=false;$("#retryLoad").onclick=()=>load(id);dirty();if(id==="default"&&e.status===500)$("#profileRecovery").hidden=false;toast("Profile load failed: "+e.message)}return false}
 }
 $("#recoverDefault").onclick=async()=>{
   if(!confirm("Recover Default? The damaged file will be preserved. Unsaved edits will be discarded after successful recovery."))return;
@@ -1200,7 +1213,22 @@ async function load(id,force=false,push=true){
   return loadAuthorized(id,ticket,draftStamp(),push);
 }
 async function refreshList(){
-  const ticket=++listGeneration,loaded=JSON.parse(await api("/api/profiles"));
+  const ticket=++listGeneration,loaded=[];
+  let after="";
+  try{
+    do{
+      const {items,next}=JSON.parse(await api("/api/profiles?after="+encodeURIComponent(after)));
+      if(ticket!==listGeneration)return;
+      if(!Array.isArray(items)||typeof next!=="string"||(next&&next<=after))throw new Error("Invalid profile list");
+      loaded.push(...items);after=next;
+    }while(after);
+    $("#listError").hidden=true;
+  }catch(e){
+    if(ticket!==listGeneration)return;
+    $("#listError").hidden=false;
+    if(!profiles.length)$("#prof").replaceChildren(new Option("Default","default"));
+    return false;
+  }
   if(ticket!==listGeneration)return;
   profiles=loaded;
   profiles.sort((a,b)=>a.id==="default"?-1:b.id==="default"?1:a.name.localeCompare(b.name));
@@ -1212,6 +1240,11 @@ async function refreshList(){
   $("#mode").innerHTML=`<option value="">Automatic per game</option>`+profiles.map(p=>`<option value="${esc(p.id)}">Always ${esc(p.name)}</option>`).join("");
   $("#mode").value=status.override||"";
 }
+$("#retryList").onclick=refreshList;
+$("#keepDraft").onclick=()=>$("#exp").click();
+$("#reloadSaved").onclick=()=>{
+  if(confirm("Discard this draft and reload the saved profile?"))load(editing,true);
+};
 async function createFor(tid,name){
   if(profiles.some(p=>p.id===tid)){if(await load(tid))switchTab("remap");return}
   const ticket=++navigationGeneration;
@@ -1221,7 +1254,7 @@ async function createFor(tid,name){
   try{
     const p={...serverProfile(await api("/api/profile?id=default",{cache:"no-store"})),name:nm||tid};
     if(!operationCurrent(ticket,stamp))return;
-    await api("/api/profile?id="+encodeURIComponent(tid),{method:"POST",body:profileWrite(validatedProfile(p))});
+    await api("/api/profile?id="+encodeURIComponent(tid),{method:"POST",headers:{"X-Profile-Revision":"new"},body:profileWrite(validatedProfile(p))});
     await refreshList();
     if(!operationCurrent(ticket,stamp))return;
     if(await loadAuthorized(tid,ticket,stamp)){switchTab("remap");toast("Profile created from Default")}
@@ -1246,22 +1279,26 @@ function saveCurrent(){
     try{
       cur=validatedProfile(cur);const submitted=fmt(cur),path="/api/profile?id="+encodeURIComponent(id);
       saveUnconfirmed=true;dirty();
-      await api(path,{method:"POST",body:profileWrite(cur)});
-      const canonical=serverProfile(await api(path,{cache:"no-store"})),applied=fmt(canonical);
+      const written=await fetchProfile(path,{method:"POST",headers:{"X-Profile-Revision":editorRevision},body:profileWrite(cur)});
+      if(editing===id&&ticket===editorGeneration)editorRevision=written.revision;
+      const read=await fetchProfile(path,{cache:"no-store"});
+      if(read.revision!==written.revision||read.text!==written.text)
+        throw Object.assign(new Error("Profile changed during save"),{status:409});
+      const canonical=read.profile,applied=fmt(canonical);
       if(editing===id&&ticket===editorGeneration){
         if(fmt(cur)===submitted)cur=canonical;
-        saved=applied;saveUnconfirmed=false;render();
+        saved=applied;saveUnconfirmed=false;$("#conflict").hidden=true;render();
       }
       try{await refreshList()}catch(_){/* the save itself is already confirmed */}
       toast(editing===id&&isDirty()?"Saved earlier changes; newer edits are unsaved":"Saved and confirmed");
       return true;
-    }catch(e){if(editing===id&&ticket===editorGeneration){dirty();toast("Save not confirmed: "+e.message)}return false}
+    }catch(e){if(editing===id&&ticket===editorGeneration){if([404,409].includes(e.status))$("#conflict").hidden=false;dirty();toast("Save not confirmed: "+e.message)}return false}
     finally{saving=false;$("#save").disabled=false;savePromise=null}
   });
   return savePromise;
 }
 $("#save").onclick=()=>saveCurrent();
-$("#revert").onclick=()=>{if(!saved)return;saveUnconfirmed=false;cur=parse(saved);render();dirty();toast("Changes undone")};
+$("#revert").onclick=()=>{if(!saved)return;if(!$("#conflict").hidden){$("#reloadSaved").click();return}saveUnconfirmed=false;cur=parse(saved);render();dirty();toast("Changes undone")};
 /* ── export / import ── */
 $("#rename").onclick=async()=>{
   if(!saved){toast("Profile is still loading");return}
@@ -1286,7 +1323,7 @@ $("#dup").onclick=async()=>{
   if(new TextEncoder().encode(trimmed).length>=48){toast("Profile name must fit in 47 UTF-8 bytes");return}
   try{
     const next=validatedProfile({...cur,name:trimmed});
-    await api("/api/profile?id="+encodeURIComponent(id),{method:"POST",body:profileWrite(next)});
+    await api("/api/profile?id="+encodeURIComponent(id),{method:"POST",headers:{"X-Profile-Revision":"new"},body:profileWrite(next)});
     await refreshList();await load(id,true);toast("Profile duplicated")
   }catch(e){toast("Duplicate failed: "+e.message)}
 };
@@ -1325,7 +1362,9 @@ $("#del").onclick=async()=>{
   if(!await canLeaveProfile()||ticket!==navigationGeneration)return;
   const stamp=draftStamp();
   try{
+    const generation=editorGeneration;
     await api("/api/delete?id="+encodeURIComponent(id),{method:"POST"});
+    if(generation===editorGeneration&&editing===id)editorRevision="new";
     await refreshList();
     if(operationCurrent(ticket,stamp))await loadAuthorized("default",ticket,stamp);
     toast("Deleted");
@@ -1656,7 +1695,10 @@ async function startPortal(){
   const loc=parseHash(location.hash||recall("pb.loc")||"");
   if(loc.tab&&TABS.includes(loc.tab)){tab=loc.tab;if(loc.sec)sec[loc.tab]=loc.sec}
   try{status=JSON.parse(await api("/api/status"))}catch(e){}
-  try{await refreshList();editing=loc.prof&&profiles.some(p=>p.id===loc.prof)?loc.prof:(status.active||"default");await load(editing,true,false)}catch(e){$("#conn").textContent="Backend offline"}
+  const listed=await refreshList();
+  const startId=loc.prof&&profiles.some(p=>p.id===loc.prof)?loc.prof:status.active;
+  editing=listed!==false&&profiles.some(p=>p.id===startId)?startId:"default";
+  await load(editing,true,false);
   showTab(tab,false);
   if(!phoneClient)refreshGames().then(()=>{lastNow="";renderNow()});
   poll();

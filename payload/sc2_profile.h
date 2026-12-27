@@ -92,7 +92,7 @@ void sc2_active_get_versioned(sc2_profile_t *p, uint32_t *generation);
 #define SC2_ID_MAX     32
 
 int  sc2_store_valid_id(const char *id);
-enum { SC2_STORE_NOT_FOUND = -1, SC2_STORE_INVALID = -2, SC2_STORE_IO_ERROR = -3 };
+enum { SC2_STORE_NOT_FOUND = -1, SC2_STORE_INVALID = -2, SC2_STORE_IO_ERROR = -3, SC2_STORE_CONFLICT = -4 };
 /* 0 ok; failure preserves p. Missing files are distinct from corrupt files. */
 int  sc2_store_load(const char *id, sc2_profile_t *p);
 /* Save/delete mutations serialize process-wide; save replaces the complete file atomically. */
@@ -100,6 +100,9 @@ int  sc2_store_save(const char *id, const sc2_profile_t *p);
 typedef int (*sc2_profile_update_fn)(sc2_profile_t *, void *);
 /* One serialized load -> change -> atomic replace; malformed files are never
  * silently replaced. Callback must not re-enter the store. */
+typedef enum { SC2_UPSERT, SC2_CREATE, SC2_EXISTING } sc2_store_mode_t;
+int sc2_store_update_mode(const char *id, sc2_profile_update_fn update, void *context, sc2_store_mode_t mode);
+int sc2_store_ids(void (*cb)(const char *, void *), void *context);
 int sc2_store_update(const char *id, sc2_profile_update_fn update, void *context);
 /* Explicit corrupt-default recovery preserves up to 16 exact backups. */
 /* 0 = recovered, 1 = already valid, -1 = backup/save failed. */

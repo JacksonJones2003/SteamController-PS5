@@ -84,7 +84,7 @@ static void send_response_chunks(int fd, const webui_http_chunk_t *chunks,
 
 static _Thread_local int g_head_response;
 static _Thread_local const char *g_allow_methods;
-static void reply(int fd, int code, const char *type, const char *body, size_t n) {
+static void reply_version(int fd, int code, const char *type, const char *body, size_t n, const char *revision) {
     char h[640];
     const char *reason = code == 200 ? "OK" : code == 204 ? "No Content" :
                          code == 401 ? "Unauthorized" :
@@ -101,6 +101,11 @@ static void reply(int fd, int code, const char *type, const char *body, size_t n
         "Content-Security-Policy: frame-ancestors 'none'\r\n",
         code, reason, type, n);
     if (used < 0 || (size_t)used >= sizeof(h)) return;
+    if (revision) {
+        int add = snprintf(h + used, sizeof(h) - (size_t)used, "X-Profile-Revision: %s\r\n", revision);
+        if (add < 0 || (size_t)(used + add) >= sizeof(h)) return;
+        used += add;
+    }
     if (code == 401) {
         int add = snprintf(h + used, sizeof(h) - (size_t)used,
                            "WWW-Authenticate: Bearer realm=\"SteamController-PS5\"\r\n");
@@ -118,6 +123,9 @@ static void reply(int fd, int code, const char *type, const char *body, size_t n
     used += add;
     webui_http_chunk_t chunks[] = {{h, (size_t)used}, {body, n}};
     send_response_chunks(fd, chunks, g_head_response ? 1 : 2);
+}
+static void reply(int fd, int code, const char *type, const char *body, size_t n) {
+    reply_version(fd, code, type, body, n, NULL);
 }
 #define REPLY_TXT(fd, code, s) reply(fd, code, "text/plain", s, strlen(s))
 
@@ -150,7 +158,7 @@ static void sb_printf(sb_t *s, const char *format, ...) {
 
 static void list_cb(const char *id, const char *name, void *u) {
     sb_t *s = u;
-    if (s->length > 1) sb_put(s, ",");
+    if (s->length && s->buffer[s->length-1] != '[') sb_put(s, ",");
     sb_put(s, "{\"id\":"); json_str(s, id);
     sb_put(s, ",\"name\":"); json_str(s, name); sb_put(s, "}");
 }
@@ -290,9 +298,83 @@ static void phone_reply(int fd, webui_route_request_t route, size_t length, int 
     else reply(fd, 200, "application/json", json, (size_t)bytes);
 }
 
-static int patch_profile(sc2_profile_t *p, void *text) {
-    return sc2_profile_parse_checked(text,p,0);
+typedef struct {
+    const char *body, *expected;
+    char text[SC2_PROFILE_CAPACITY], revision[17];
+    int length;
+} profile_edit_t;
+
+/* Content version for optimistic editing, independent of file timestamps. */
+static int snapshot_profile(const sc2_profile_t *p, profile_edit_t *edit) {
+    int n = sc2_profile_format(p, edit->text, sizeof(edit->text));
+    if (n < 0 || (size_t)n >= sizeof(edit->text)) return -1;
+    uint64_t hash = 14695981039346656037ULL;
+    for (int i = 0; i < n; ++i) hash = (hash ^ (unsigned char)edit->text[i]) * 1099511628211ULL;
+    snprintf(edit->revision, sizeof(edit->revision), "%016llx", (unsigned long long)hash);
+    edit->length = n;
+    return 0;
 }
+
+static int patch_profile(sc2_profile_t *p, void *context) {
+    profile_edit_t *edit = context;
+    if (*edit->expected && strcmp(edit->expected, "new")) {
+        if (snapshot_profile(p, edit)) return -1;
+        if (strcmp(edit->revision, edit->expected)) return SC2_STORE_CONFLICT;
+    }
+    if (sc2_profile_parse_checked(edit->body, p, 0)) return -1;
+    return snapshot_profile(p, edit);
+}
+
+enum { PROFILE_PAGE_SIZE = 32 };
+typedef struct {
+    char after[SC2_ID_MAX + 1], ids[PROFILE_PAGE_SIZE][SC2_ID_MAX + 1];
+    size_t count;
+    int more;
+} profile_page_t;
+
+/* Directory order is arbitrary. Keep only the lowest IDs after the cursor,
+ * then load only that page's profiles, including when a file is unreadable. */
+static void collect_id(const char *id, void *context) {
+    profile_page_t *page = context;
+    if (strcmp(id, page->after) <= 0) return;
+    size_t i = page->count;
+    if (i == PROFILE_PAGE_SIZE) page->more = 1;
+    else ++page->count;
+    while (i && strcmp(page->ids[i-1], id) > 0) {
+        if (i < PROFILE_PAGE_SIZE) strcpy(page->ids[i], page->ids[i-1]);
+        --i;
+    }
+    if (i < PROFILE_PAGE_SIZE) strcpy(page->ids[i], id);
+}
+
+static void reply_profiles(int fd, const webui_route_request_t *route) {
+    profile_page_t page = {0};
+    int paged = webui_route_param(route, "after", page.after, sizeof(page.after));
+    if (paged < 0 || (*page.after && !sc2_store_valid_id(page.after))) {
+        REPLY_TXT(fd, 400, "Invalid profile cursor"); return;
+    }
+    char out[16384];
+    sb_t s;
+    webui_json_writer_init(&s, out, sizeof(out));
+    if (paged) {
+        if (sc2_store_ids(collect_id, &page)) { REPLY_TXT(fd, 500, "Profile list unavailable"); return; }
+        sb_put(&s, "{\"items\":[");
+        for (size_t i = 0; i < page.count; ++i) {
+            sc2_profile_t p;
+            if (sc2_store_load(page.ids[i], &p) == 0) list_cb(page.ids[i], p.name, &s);
+        }
+        sb_put(&s, "],\"next\":");
+        json_str(&s, page.more ? page.ids[page.count-1] : "");
+        sb_put(&s, "}");
+    } else {
+        sb_put(&s, "[");
+        sc2_store_list(list_cb, &s);
+        sb_put(&s, "]");
+    }
+    if (s.failed) REPLY_TXT(fd, 500, "profiles response overflow");
+    else reply(fd, 200, "application/json", out, s.length);
+}
+
 static int route_is_read_only(webui_route_id_t id, int is_post) {
     if (is_post) return 0;
     switch (id) {
@@ -523,12 +605,7 @@ static void dispatch(int fd, const webui_http_request_t *request_ptr, char *body
         return;
     }
     if (route.id == WEBUI_ROUTE_PROFILES) {
-        char out[8192]; sb_t s; webui_json_writer_init(&s, out, sizeof(out));
-        sb_put(&s, "[");
-        sc2_store_list(list_cb, &s);
-        sb_put(&s, "]");
-        if (s.failed) REPLY_TXT(fd, 500, "profiles response overflow");
-        else reply(fd, 200, "application/json", out, s.length);
+        reply_profiles(fd, &route);
         return;
     }
     if (route.id == WEBUI_ROUTE_RECOVER_DEFAULT) {
@@ -540,6 +617,7 @@ static void dispatch(int fd, const webui_http_request_t *request_ptr, char *body
     if (route.id == WEBUI_ROUTE_PROFILE) {
         if (get_id(&route, id) != 1) { REPLY_TXT(fd, 400, "bad id"); return; }
         sc2_profile_t p;
+        profile_edit_t edit;
         if (is_post) {
             if (phone && !sc2_store_exists(id)) {
                 REPLY_TXT(fd, 404, "Create the profile on PS5 before editing it on a phone"); return;
@@ -548,18 +626,24 @@ static void dispatch(int fd, const webui_http_request_t *request_ptr, char *body
                 REPLY_TXT(fd, 400, "profile requires a non-empty text/plain UTF-8 body");
                 return;
             }
-            if (sc2_store_update(id,patch_profile,body) != 0) {
+            edit.body = body;
+            edit.expected = request.profile_revision;
+            int create = !strcmp(edit.expected, "new");
+            if (phone && create) { REPLY_TXT(fd, 409, "Profile already exists"); return; }
+            sc2_store_mode_t mode = create ? SC2_CREATE : (*edit.expected || phone ? SC2_EXISTING : SC2_UPSERT);
+            int result = sc2_store_update_mode(id, patch_profile, &edit, mode);
+            if (result == SC2_STORE_CONFLICT) { REPLY_TXT(fd,409,"Profile changed or deleted"); return; }
+            if (result) {
                 REPLY_TXT(fd,400,"profile update failed; check storage or recover corrupt Default explicitly");return;
             }
             sc2_select_reload();
-            REPLY_TXT(fd, 200, "saved");
+            if (!*edit.expected) { REPLY_TXT(fd, 200, "saved"); return; }
         } else {
             int loaded = sc2_store_load(id, &p);
             if (loaded != 0) { REPLY_TXT(fd, loaded == SC2_STORE_NOT_FOUND ? 404 : 500, "profile unavailable or corrupt"); return; }
-            char out[SC2_PROFILE_CAPACITY]; int n = sc2_profile_format(&p, out, sizeof(out));
-            if (n < 0 || (size_t)n >= sizeof(out)) REPLY_TXT(fd, 500, "profile response overflow");
-            else reply(fd, 200, "text/plain", out, (size_t)n);
+            if (snapshot_profile(&p, &edit)) { REPLY_TXT(fd, 500, "profile response overflow"); return; }
         }
+        reply_version(fd, 200, "text/plain", edit.text, (size_t)edit.length, edit.revision);
         return;
     }
     if (route.id == WEBUI_ROUTE_DELETE) {

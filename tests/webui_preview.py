@@ -5,6 +5,8 @@ Run `python3 payload/gen_html.py` first, then this script. Browser tests enroll
 the public fixture token `preview-only` via sessionStorage. State is RAM-only.
 """
 import base64
+import hashlib
+import threading
 import json
 import re
 import subprocess
@@ -28,17 +30,26 @@ PROFILES = {'default': 'name=Default\n' + BASE,
 NORMALIZER = ROOT / 'tests/build/webui_profile_fixture'
 
 
+LOCK = threading.Lock()
+
+
+def revision(text):
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
 class Preview(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
 
-    def respond(self, body, kind='application/json', code=200):
+    def respond(self, body, kind='application/json', code=200, version=None):
         if not isinstance(body, bytes):
             body = body.encode()
         self.send_response(code)
         self.send_header('Content-Type', kind)
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'no-store')
+        if version:
+            self.send_header('X-Profile-Revision', version)
         self.end_headers()
         self.wfile.write(body)
 
@@ -54,10 +65,17 @@ class Preview(BaseHTTPRequestHandler):
             value = {'connected': False, 'active': 'default', 'inputs': 0}
         elif url.path == '/api/profiles':
             value = [{'id': k, 'name': v.splitlines()[0][5:]}
-                     for k, v in PROFILES.items()]
+                     for k, v in PROFILES.copy().items()]
+            if 'after=' in url.query:
+                after = parse_qs(url.query).get('after', [''])[0]
+                rows = sorted((p for p in value if p['id'] > after), key=lambda p: p['id'])
+                value = {'items': rows[:2], 'next': rows[1]['id'] if len(rows) > 2 else ''}
         elif url.path == '/api/profile':
             key = parse_qs(url.query).get('id', ['default'])[0]
-            return self.respond(PROFILES.get(key, 'No such profile'), 'text/plain', 200 if key in PROFILES else 404)
+            text = PROFILES.get(key)
+            if text is None:
+                return self.respond('No such profile', 'text/plain', 404)
+            return self.respond(text, 'text/plain', version=revision(text))
         elif url.path == '/api/icon':
             return self.respond(base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNwavj/HwAFigLBdPZbVAAAAABJRU5ErkJggg=='), 'image/png')
         elif url.path == '/api/games':
@@ -80,6 +98,10 @@ class Preview(BaseHTTPRequestHandler):
         if not self.authorized():
             return
         url = urlsplit(self.path)
+        with LOCK:
+            return self.mutate(url)
+
+    def mutate(self, url):
         if url.path == '/api/delete':
             key = parse_qs(url.query).get('id', [''])[0]
             if key == 'default' or key not in PROFILES:
@@ -95,6 +117,9 @@ class Preview(BaseHTTPRequestHandler):
         if not re.fullmatch(r'[A-Za-z0-9_-]{1,32}', key):
             return self.respond('Invalid profile ID', code=400)
         body = self.rfile.read(length)
+        expected = self.headers.get('X-Profile-Revision')
+        if expected and expected != (revision(PROFILES[key]) if key in PROFILES else 'new'):
+            return self.respond('Profile changed or deleted', 'text/plain', 409)
         # Same load-existing -> parse-update -> format flow as the PS5 route,
         # with production C and RAM-only storage. This is not socket/PS5 proof.
         try:
@@ -104,6 +129,8 @@ class Preview(BaseHTTPRequestHandler):
             PROFILES[key] = result.stdout.decode()
         except (subprocess.SubprocessError, OSError, UnicodeError):
             return self.respond('Host profile normalization failed', code=500)
+        if expected:
+            return self.respond(PROFILES[key], 'text/plain', version=revision(PROFILES[key]))
         self.respond('OK', 'text/plain')
 
 

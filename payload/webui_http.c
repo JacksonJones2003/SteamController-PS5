@@ -196,6 +196,14 @@ int webui_http_parse_headers(const char *data, size_t length,
             memcpy(request->origin, data + value_start, n);
             request->origin[n] = '\0';
             request->has_origin = 1;
+        } else if (colon - line_start == 18 &&
+                   ascii_equal_nocase(data + line_start, "x-profile-revision", 18)) {
+            size_t n = value_end - value_start;
+            if (request->profile_revision[0] || (n != 16 && n != 3)) return -1;
+            memcpy(request->profile_revision, data + value_start, n);
+            request->profile_revision[n] = 0;
+            if (n == 3 ? strcmp(request->profile_revision, "new") != 0 :
+                strspn(request->profile_revision, "0123456789abcdef") != 16) return -1;
         } else if (colon - line_start == 12 &&
                    ascii_equal_nocase(data + line_start, "content-type", 12)) {
             size_t n = value_end - value_start;
