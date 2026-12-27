@@ -1,3 +1,4 @@
+#include "sc2_binding.h"
 #include "sc2_profile.h"
 #include "game_list.h"
 #include "gc_types.h"
@@ -110,6 +111,36 @@ int main(void) {
     CHECK(strcmp(selected, "new") == 0);
     CHECK(strcmp(override_id, "new") == 0);
 
+
+    new_profile.toggle[IN_A] = 1;
+    CHECK(sc2_store_save("new", &new_profile)==0);
+    sc2_select_reload();
+    uint32_t first,after;
+    sc2_active_get_versioned(&active, &first);
+    sc2_bind_state_t bs;
+    sc2_bind_reset(&bs);
+    sc2_bind_eval(&bs,&active,first,0,0,0,1);
+    sc2_bind_eval(&bs,&active,first,1u<<IN_A,0,0,10);
+    unsigned latched=sc2_bind_eval(&bs,&active,first,0,0,0,20);
+    CHECK(latched==SCE_PAD_BUTTON_CIRCLE);
+    old_profile.deadzone=17;
+    CHECK(sc2_store_save("old", &old_profile)==0);
+    sc2_select_reload();
+    sc2_active_get_versioned(&active, &after);
+    unsigned boundary=sc2_bind_eval(&bs,&active,after,0,0,0,30);
+    int neutral=bs.neutral_report;
+    unsigned next=sc2_bind_eval(&bs,&active,after,0,0,0,40);
+    CHECK(first==after && boundary==latched && !neutral && next==latched);
+    CHECK(sc2_store_save("default",&old_profile)==0);
+    CHECK(sc2_store_delete("new")==0);
+    sc2_select_reload();
+    sc2_active_get(&active);
+    sc2_select_status(title,selected,override_id);
+    CHECK(!strcmp(selected,"default") && !override_id[0]);
+    CHECK(active.deadzone == old_profile.deadzone);
+    sc2_select_reload();
+    sc2_active_get(&active);
+    CHECK(active.deadzone == old_profile.deadzone);
     printf("Steam profile selection concurrency: %d checks passed\n", checks);
     return 0;
 }

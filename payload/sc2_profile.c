@@ -711,7 +711,21 @@ static void apply_selection(int force) {
     if (!changed && !force) return;
 
     sc2_profile_t p;
-    if (sc2_store_load(want, &p) != 0) { sc2_profile_default(&p); strcpy(want, "default"); }
+    int loaded = sc2_store_load(want, &p);
+    int missing_lock = locked && loaded == SC2_STORE_NOT_FOUND;
+    if (missing_lock) {
+        locked = 0;
+        if (!profile_for_title(title, want)) strcpy(want, "default");
+        loaded = sc2_store_load(want, &p);
+    }
+    if (loaded && strcmp(want, "default")) {
+        strcpy(want, "default");
+        loaded = sc2_store_load(want, &p);
+    }
+    if (loaded) {
+        sc2_profile_default(&p);
+        snprintf(p.name, sizeof(p.name), "Built-in defaults (storage unavailable)");
+    }
     PROFILE_TEST_BEFORE_COMMIT(want, generation);
 
     /* Disk lookup ran unlocked; commit only if its title/override is current. */
@@ -725,7 +739,22 @@ static void apply_selection(int force) {
         pthread_mutex_unlock(&g_sel_lock);
         return;
     }
-    sc2_active_set(&p);
+    if (missing_lock) {
+        g_override[0] = 0;
+        selection_changed_locked();
+    }
+    /* Store loads start with a zeroed profile. A rename or an unrelated
+     * reload must not generate a binding boundary or clear a held toggle. */
+    pthread_mutex_lock(&g_act_lock);
+    size_t start = offsetof(sc2_profile_t, map);
+    if (changed || !g_active_init ||
+        memcmp((const char *)&g_active + start, (const char *)&p + start,
+               sizeof(p) - start) != 0) {
+        if (++g_active_generation == 0) ++g_active_generation;
+    }
+    g_active = p;
+    g_active_init = 1;
+    pthread_mutex_unlock(&g_act_lock);
     strcpy(g_selected, want);
     snprintf(g_active_name, sizeof(g_active_name), "%s", p.name);
     pthread_mutex_unlock(&g_sel_lock);

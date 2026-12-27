@@ -143,7 +143,7 @@ $(BUILD)/test_steam_feedback: test_steam_feedback.c ../payload/steam_feedback.c 
 $(BUILD)/test_sc2_profile: test_sc2_profile.c ../payload/sc2_profile.c ../payload/runtime_control.c | $(BUILD)
 	$(CC) $(CFLAGS) -I../payload $(filter %.c,$^) -pthread -o $@
 
-$(BUILD)/test_sc2_profile_selection: test_sc2_profile_selection.c ../payload/sc2_profile.c ../payload/runtime_control.c | $(BUILD)
+$(BUILD)/test_sc2_profile_selection: test_sc2_profile_selection.c ../payload/sc2_binding.c ../payload/sc2_profile.c ../payload/runtime_control.c | $(BUILD)
 	$(CC) $(CFLAGS) -DSC2_PROFILE_TEST -DSC2_DIR='"build/profile-selection-test"' -I../payload $(filter %.c,$^) -pthread -o $@
 
 $(BUILD)/test_sc2_profile_store: test_sc2_profile_store.c ../payload/sc2_profile.c ../payload/runtime_control.c | $(BUILD)
