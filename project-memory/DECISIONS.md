@@ -633,3 +633,9 @@ Keep the first editor inert until canonical data arrives. Preserve an initialize
 A live level can supersede an attempted stop on its own route. Other outstanding routes keep priority over pulses during bounded stop work. Track failed OUT and successful control transfers separately from overall stop confirmation. Keep one immediate probe after fallback failure and pace further changing Auto levels at 10/20/40 ms when both paths fail. A successful level clears the cooldown. Stops stay independent.
 
 Keep the submitted profile snapshot until resolved. Reconcile only the matching generation and revision, retain newer edits and protect local drafts on uncertain recovery. A newly paired phone refreshes the clean editor. The saved pixel position is tied to viewport dimensions and section. Verify the actual scroll destination at rest. [Comparisons](../docs/PROVENANCE.md) and [results](../docs/development/RELEASE_AUDIT_1.6.9.md).
+
+## ADR-080 — pending operations and timed notifications (2026-12-27)
+
+Preserve a zero across producer updates until the reader can compare confirmed routes. A replacement on the same route can proceed. Give a finite notification up to 200 ms to start and count its duration once from first dispatch. Reject stale or superseded effects and continue bounded stop work. Never extend a game level to compensate for a delay.
+
+Invalidate rejoin reads when writes begin. Match newly created copies by revision and content before switching. Reconcile unresolved writes before Save, leaving via Save or renaming. Preserve a phone draft for export on deletion. Confirm selection using post-write status and refresh unknown IDs at most once per 30 s. Recalculate the requested section on width changes, respecting manual scrolling. [Verification](TEST_LOG.md#fix-187-196).

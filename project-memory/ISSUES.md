@@ -453,3 +453,7 @@ Resolved in d7930ab, d4963d7, e40904b and af3e487. [Resolution matrix](../docs/d
 ## 2026-12-27 — 1.6.10 recheck
 
 Open F187–F195. [Scope and reproduction](../docs/development/RELEASE_AUDIT_1.6.10.md). Cover concurrent rejoin and duplication before accepting profile snapshots. Check zero priority when demand changes before service. Keep phone creation restrictions and stop priority. Evaluate F196 separately before changing timed effects. No console tests.
+
+## 2026-12-27 — local fixes after the 1.6.10 audit
+
+F187–F195 closed locally. F196 dispatch and expiration policy tested with a simulated clock. [Evidence](TEST_LOG.md#fix-187-196). Release tag, hardware blockers and restrictions unchanged.

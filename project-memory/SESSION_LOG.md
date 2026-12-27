@@ -1758,3 +1758,7 @@ GitHub published [v1.6.10-experimental](https://github.com/MNeroba/SteamControll
 ## 2026-12-27 — repeat audit of published 1.6.10
 
 Compared intact release tags in isolated copies and checked upstream source pins for LibrePadPS5, octet, SDL, TanStack Query and Vue Router. Recorded [F187–F196](../docs/development/RELEASE_AUDIT_1.6.10.md) and [host checks](TEST_LOG.md#recheck-1610). Documentation only. Next step if fixing is requested is to exercise rejoinEditor with a held GET across a successful save in tests/webui_remap_browser.js. PS5 testing remains on hold.
+
+## 2026-12-27 — F187–F196 implementation
+
+a67faf9 preserves cross-route zeros and separates dispatch timing from notification duration. 0ad278e resets the fake after each USB boundary test. e60da64 protects editor operations, lock status and scroll position. [Test evidence and negative runs](TEST_LOG.md#fix-187-196). Next offline check after WebUI changes is `python3 payload/gen_html.py && bash scripts/run_webui_browser.sh`. No deployment or remote changes.

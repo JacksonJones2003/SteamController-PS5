@@ -1,5 +1,9 @@
 # Project memory — current continuation entry
 
+## 2026-12-27 — F187–F196 local verification
+
+[Resolution matrix](../docs/development/RELEASE_AUDIT_1.6.10.md) · [Test record](TEST_LOG.md#fix-187-196). F187–F195 resolved locally. F196 limits the wait for timed notification dispatch to 200 ms. Code through e60da64. The published tag retains its original behavior. Prior open entries describe that tag. Next after any source change run `make -C tests clean test && make -C tests sanitize && python3 payload/gen_html.py && bash scripts/run_webui_browser.sh`. With SDK v0.43 and LLVM 18 configured, use `make -C payload clean all`. No version bump, push, release or hardware testing in this step.
+
 ## 2026-12-27 — repeat audit of 1.6.10-experimental
 
 [Audit](../docs/development/RELEASE_AUDIT_1.6.10.md) · [Test record](TEST_LOG.md#recheck-1610). F187–F195 open. F196 records timed feedback expiring during stop retries. No runtime edits. Start with delayed reads in `payload/web/index.html` rejoinEditor and duplicate, then the pre-service stop boundary in `payload/sc2_haptics.c`. Add failing cases to `tests/webui_remap_browser.js` and `tests/test_usb_helpers.c` before fixes. Run `python3 payload/gen_html.py && bash scripts/run_webui_browser.sh` and `make -C tests build/test_usb_helpers && tests/build/test_usb_helpers` sequentially. Physical tests remain on hold.

@@ -360,3 +360,7 @@ Resolved in d7930ab, d4963d7, e40904b and af3e487. [Resolution matrix](../docs/d
 - P2 F190 repeated Save loses uncertain snapshot, F191 remote deletion leaves Saved state on phone, F192 false lock confirmation, F193 active ID labelled unavailable after list drift, F194 section lost on live rotation or mid-scroll reload.
 - P3 F195 synchronous fallback log reports aggregate error against successful transfer.
 - Observation F196 bounded stop retries can consume a 120 ms notification. Hardware impact unknown.
+
+## 2026-12-27 — local resolution of F187–F196
+
+F187–F195 resolved and F196 implemented through e60da64. [Per-finding results](../docs/development/RELEASE_AUDIT_1.6.10.md) · [Test log](TEST_LOG.md#fix-187-196). Hardware effects remain unverified. Earlier findings continue to describe the published 1.6.10 tag.

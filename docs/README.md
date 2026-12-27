@@ -1,6 +1,6 @@
 # Documentation
 
-[Repeat audit of 1.6.10 (Russian)](development/RELEASE_AUDIT_1.6.10.md) covers F177–F186, open findings F187–F195 and timing observation F196.
+[Repeat audit of 1.6.10 (Russian)](development/RELEASE_AUDIT_1.6.10.md) covers F177–F186 and the local fixes and verification for F187–F196. The published tag retains the original behavior.
 
 The [v1.6.10-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.6.10-experimental) prerelease includes the fixes and retry changes from the [1.6.9 follow-up audit (Russian)](development/RELEASE_AUDIT_1.6.9.md) covering F177–F186. See the [changelog](../CHANGELOG.md) for user-facing changes and [release evidence](development/DEV_RELEASE.md) for verified downloads. Physical PS5 behavior remains unverified.
 
