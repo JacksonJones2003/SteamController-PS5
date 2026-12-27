@@ -171,7 +171,7 @@ $(BUILD)/test_usb_session: test_usb_session.c ../payload/usb_session.c ../payloa
 	$(CC) $(CFLAGS) -Ihost_stubs -I../payload $(filter %.c,$^) -o $@
 
 $(BUILD)/test_usb_helpers: test_usb_helpers.c ../payload/sc2_haptics.c ../payload/steam_feedback.c ../payload/sc2_status.c ../payload/usb_helpers.c ../payload/usb_session.c ../payload/usb_resources.c | $(BUILD)
-	$(CC) $(CFLAGS) -pthread -D_DEFAULT_SOURCE -Ihost_stubs -I../payload $(filter %.c,$^) -o $@
+	$(CC) $(CFLAGS) -Dioctl=sc2_test_ioctl -pthread -D_DEFAULT_SOURCE -Ihost_stubs -I../payload $(filter %.c,$^) -o $@
 
 $(BUILD)/test_game_hook_safety: test_game_hook_safety.c ../payload/game_hook_safety.h | $(BUILD)
 	$(CC) $(CFLAGS) -I../payload $< -o $@

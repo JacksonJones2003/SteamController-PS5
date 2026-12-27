@@ -135,6 +135,103 @@ static void init_session(usb_resources_t *resources, int endpoints) {
               USB_RESOURCES_OK);
 }
 
+static unsigned ctrl_count;
+int sc2_test_ioctl(int fd, unsigned long request, ...) {
+    CHECK(fd==42 && request==USB_DO_REQUEST);
+    ctrl_count++;
+    return 0;
+}
+
+/* Model real interrupt completions, including the interval after the IN
+ * owner sees an OUT completion and before haptics consumes it. */
+static void feedback_cases(void) {
+    usb_session_ops_t ops=make_ops();
+    slot_registry_token_t owner={.generation=7};
+    usb_resources_t u;
+    struct usb_fs_endpoint eps[2]={0};
+    for (int varying=0; varying<=1; varying++) {
+        init_session(&u,1);
+        CHECK(sc2_haptic_session_claim(owner));
+        sc2_status_set_haptic_method(1);
+        sc2_haptic_io_t io={0};
+        unsigned pulses=0, motors=0;
+        for (int i=0;i<32;i++) {
+            if (!(i%8)) CHECK(sc2_haptic_tick()==0);
+            sc2_haptic_rumble_set(1234+varying*i,0);
+            sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+            if (io.pending) {
+                if (io.bytes[0]==0x81) pulses++; else motors++;
+                eps[1].aFrames=1;
+                CHECK(usb_resources_note_transfer_complete(&u,1)==0);
+            }
+            if (i%8==1) CHECK(pulses==(unsigned)i/8+1);
+        }
+        CHECK(pulses==4 && motors>0);
+        if (!varying) CHECK(motors<28);
+        sc2_haptic_session_abandon(owner);
+    }
+    for (int mode=0;mode<5;mode++) {
+        init_session(&u,1);
+        CHECK(sc2_haptic_session_claim(owner));
+        sc2_status_set_haptic_method(mode>=3?0:1);
+        sc2_haptic_io_t io={0};
+        async_fake=(fake_usb_t){.endpoint=&eps[1],.completed={1,1,1}};
+        sc2_haptic_rumble_set(0x4000,0);
+        sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+        CHECK(io.pending==2 && async_fake.start_calls==1);
+        if (mode!=1) {
+            eps[1].aFrames=1;
+            eps[1].status=mode>=3 ? EPIPE : 0;
+            CHECK(usb_resources_note_transfer_complete(&u,1)==0);
+        }
+        if (mode>=2) {
+            ctrl_count=0;
+            if (mode!=4) sc2_haptic_rumble_set(0,0);
+            sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+            if (mode==4) {
+                CHECK(ctrl_count==1 && !io.pending); /* current fallback still works */
+            } else {
+                CHECK(!ctrl_count && io.pending==2 && !io.bytes[4] && !io.bytes[5]);
+            }
+        }
+        CHECK(sc2_haptic_session_release(&io,owner,&u,&ops,eps,1,0,0));
+        CHECK(async_fake.start_calls==2 && !u.active_transfers && !u.completed_transfers);
+        const uint8_t *last=eps[1].ppBuffer[0];
+        CHECK(last[0]==0x80 && !last[4] && !last[5] && !last[7] && !last[8]);
+        CHECK(!sc2_haptic_session_is_owner(owner));
+    }
+    /* A pending zero is not success until its completion is consumed.
+     * Both failed completion and a retired endpoint must be visible. */
+    for (int timeout=0;timeout<=1;timeout++) {
+        init_session(&u,1);
+        CHECK(sc2_haptic_session_claim(owner));
+        sc2_status_set_haptic_method(1);
+        sc2_haptic_io_t io={0};
+        async_fake=(fake_usb_t){.endpoint=&eps[1],.completed={1,1},.completion_status=EPIPE};
+        sc2_haptic_rumble_set(123,0);
+        sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+        eps[1].aFrames=1;
+        CHECK(usb_resources_note_transfer_complete(&u,1)==0);
+        sc2_haptic_rumble_set(0,0);
+        sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+        if (timeout) io.deadline=0;
+        CHECK(!sc2_haptic_session_release(&io,owner,&u,&ops,eps,1,0,0));
+        CHECK(!sc2_haptic_session_is_owner(owner) && !u.active_transfers);
+        if (timeout) CHECK(async_fake.stop_calls==1 && u.retired_transfers==2);
+        else CHECK(async_fake.complete_calls==2);
+    }
+    /* Closing must not try an old pulse on the control interface. */
+    init_session(&u,1);
+    CHECK(sc2_haptic_session_claim(owner));
+    sc2_haptic_io_t io={0};
+    async_fake=(fake_usb_t){.endpoint=&eps[1],.completed={1},.completion_status=EPIPE};
+    ctrl_count=0;
+    CHECK(sc2_haptic_tick()==0);
+    sc2_haptic_service(&io,owner,&u,&ops,eps,1,0,0);
+    CHECK(sc2_haptic_session_release(&io,owner,&u,&ops,eps,1,0,0));
+    CHECK(!ctrl_count && !u.active_transfers);
+}
+
 int main(void) {
     usb_resources_t resources;
     usb_session_ops_t ops = make_ops();
@@ -241,6 +338,7 @@ int main(void) {
                        sizeof(report),"invalid-status",0,2,&fake)==-EPROTO);
     CHECK(resources.protocol_errors==1 && resources.active_transfers==0);
     CHECK(usb_session_cleanup(&resources,&ops,&fake)==0);
+    feedback_cases();
     printf("USB OUT session checks passed (%d checks)\n", checks);
     return 0;
 }

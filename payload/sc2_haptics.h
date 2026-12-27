@@ -45,6 +45,8 @@ typedef struct {
     int64_t deadline;
     uint8_t bytes[12], length;
     int method, result, restart;
+    uint64_t motor_version;
+    int motor, stopping, stop_required, pulse_turn;
 } sc2_haptic_io_t;
 
 void sc2_haptic_service(sc2_haptic_io_t *io, slot_registry_token_t owner,
@@ -53,8 +55,9 @@ void sc2_haptic_service(sc2_haptic_io_t *io, slot_registry_token_t owner,
                         struct usb_fs_endpoint *eps, int out_opened,
                         int iface, int n_extra);
 /* Drop queued/session rumble state and send a final rumble stop before the
- * caller cleans up the initialized USB session. A closed session skips I/O. */
-int sc2_haptic_session_release(slot_registry_token_t owner,
+ * caller cleans up the initialized USB session. Use the same io as service.
+ * False means no ownership or a required stop could not be confirmed. */
+int sc2_haptic_session_release(sc2_haptic_io_t *io, slot_registry_token_t owner,
                                usb_resources_t *resources,
                                const usb_session_ops_t *ops,
                                struct usb_fs_endpoint *eps, int out_opened,

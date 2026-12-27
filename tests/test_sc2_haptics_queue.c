@@ -191,7 +191,7 @@ int main(void) {
     sc2_haptic_pulse(SC2_PAD_LEFT, 400, 100, 1);
     sc2_haptic_rumble_set(0x4000, 0x4000);
     init_fake_resources(&one_call, 11);
-    CHECK(sc2_haptic_session_release(session_a, &one_call, NULL, NULL,
+    CHECK(sc2_haptic_session_release(&(sc2_haptic_io_t){0}, session_a, &one_call, NULL, NULL,
                                      1, 0, 0));
     CHECK(atomic_load(&zero_rumble_stop_reports) == 1);
     CHECK(!sc2_haptic_session_is_owner(session_a));
@@ -202,7 +202,7 @@ int main(void) {
     sc2_haptic_service(&(sc2_haptic_io_t){0}, session_b, &one_call, NULL, NULL, 1, 0, 0);
     CHECK(atomic_load(&session_b_primary_reports) == 0);
     init_fake_resources(&one_call, -1);
-    CHECK(sc2_haptic_session_release(session_b, &one_call, NULL, NULL,
+    CHECK(sc2_haptic_session_release(&(sc2_haptic_io_t){0}, session_b, &one_call, NULL, NULL,
                                      0, 0, 0));
 
     /* The USB reader must regain control even if a producer refills the queue
@@ -230,7 +230,7 @@ int main(void) {
     sc2_haptic_service(&(sc2_haptic_io_t){0}, session_a, &one_call, NULL, NULL, 1, 0, 0);
     CHECK(replenished_reports == 4);
     CHECK(pulse_sides_count == 3 && pulse_sides[2] == 1);
-    CHECK(sc2_haptic_session_release(session_a, &one_call, NULL, NULL,
+    CHECK(sc2_haptic_session_release(&(sc2_haptic_io_t){0}, session_a, &one_call, NULL, NULL,
                                      1, 0, 0));
     CHECK(sc2_haptic_session_claim(session_b));
     sc2_haptic_service(&(sc2_haptic_io_t){0}, session_b, &one_call, NULL, NULL, 1, 0, 0);

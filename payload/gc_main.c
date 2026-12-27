@@ -1928,9 +1928,10 @@ exit_slot:
         slot_registry_entry_t owned;
         if (slot_registry_snapshot(&g_slots, slot_token, &owned) == SLOT_REGISTRY_OK && owned.virtual_ready)
             (void)neutralize_vda_handle(owned.virtual_handle);
-        if (feedback_io.pending) sc2_status_haptic_result(feedback_io.method == 4 ? 4 : 1, -ECANCELED);
-        (void)sc2_haptic_session_release(slot_token, haptics_ready ? &usb_resources : NULL,
-            &g_usb_session_ops, eps, out_opened, sc2_iface, sc2_n_out);
+        if (!sc2_haptic_session_release(&feedback_io, slot_token,
+                haptics_ready ? &usb_resources : NULL, &g_usb_session_ops,
+                eps, out_opened, sc2_iface, sc2_n_out))
+            gp_log("slot[%d] final haptic stop unconfirmed during USB cleanup\n", slot);
     }
     sc2_haptic_session_abandon(slot_token);
     if (usb_resources.fd >= 0) {
