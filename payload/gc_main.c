@@ -373,8 +373,8 @@ typedef struct {
     uint32_t inject_count;
     int bind_ok, bind_attempted, previous_ps;
     int32_t observed_handle;
-    uint64_t queued_ps_until, last_bind_check;
-    int queued_ps;
+    uint64_t last_bind_check;
+    vda_ps_replay_t ps_replay;
     int32_t last_vdi_ret;
     slot_recovery_t recovery;
     uint64_t last_vda_attempt_ms;
@@ -467,23 +467,23 @@ static void bind_owned_vda(const slot_registry_entry_t *entry,usb_session_state_
 }
 
 static void inject_pad(slot_registry_token_t token, int slot,
-                       usb_session_state_t *session, const ScePadData *pad) {
+                       usb_session_state_t *session, const ScePadData *pad, int input) {
     slot_registry_entry_t entry;
     if(!session || !pad || slot_registry_snapshot(&g_slots,token,&entry)!=0)return;
     user_session_snapshot_t users;user_session_snapshot(&g_users,&users);
     if(entry.state!=SLOT_REGISTRY_ACTIVE || entry.virtual_retiring || entry.virtual_deleting ||
        sc2_pause_is_active() || users.logged_out || power_session_paused(&g_power)) {
-        session->queued_ps=0;session->queued_ps_until=0;return;
+        session->ps_replay=(vda_ps_replay_t){0};return;
     }
-    if(!entry.virtual_ready || session->recovery.pending) {
-        if(entry.virtual_creating && (pad->buttons&SCE_PAD_BUTTON_PS))session->queued_ps=1;
-        return;
-    }
-    ScePadData fresh=*pad;uint64_t now=0;
-    if(monotonic_ms(&now)!=0)return;
-    if(session->queued_ps) {session->queued_ps=0;session->queued_ps_until=now+150;}
-    if(session->queued_ps_until && now<session->queued_ps_until)fresh.buttons|=SCE_PAD_BUTTON_PS;
-    else session->queued_ps_until=0;
+    int ready = entry.virtual_ready && !session->recovery.pending;
+    uint64_t now = 0;
+    if (ready && input && monotonic_ms(&now)!=0) return;
+    int replay = vda_ps_replay(&session->ps_replay, input, entry.virtual_creating,
+                               ready, !!(pad->buttons & SCE_PAD_BUTTON_PS), now);
+    if (!ready) return;
+    ScePadData fresh = *pad;
+    if (replay) fresh.buttons |= SCE_PAD_BUTTON_PS;
+    else fresh.buttons &= ~SCE_PAD_BUTTON_PS;
     pad=&fresh;
     int32_t h = entry.virtual_handle;
     if(session->observed_handle!=h) {
@@ -1146,7 +1146,7 @@ static void sc2_vda_detach(slot_registry_token_t token, int slot,
     }
     if (session) {
         session->bind_ok = 0;session->bind_attempted=0;session->observed_handle=-1;
-        session->queued_ps=0;session->queued_ps_until=0;session->last_bind_check=0;
+        session->ps_replay=(vda_ps_replay_t){0};session->last_bind_check=0;
         session->last_vdi_ret = -1;
         session->inject_count = 0;
     }
@@ -1783,6 +1783,11 @@ main_loop: ;
             slot_registry_entry_t diagnostic_slot;
             if(slot_registry_snapshot(&g_slots,slot_token,&diagnostic_slot)==0)
                 diagnostics_virtual(slot_token,&diagnostic_slot,&users,&session.recovery);
+            if (!sc2_link || sc2_pause_is_active() || sc2_parked || users.logged_out ||
+                game_hooks_input_active() || (injected && !report_valid)) {
+                session.ps_replay = (vda_ps_replay_t){0};
+                session.previous_ps = 0;
+            }
             if (sc2_pause_is_active() || sc2_parked) {
                 /* Paused (hold … 5 s) or the DualSense is in control: release
                  * everything and remove the virtual pad; the hooks see it as
@@ -1796,7 +1801,7 @@ main_loop: ;
                     ScePadData rel; memset(&rel, 0, sizeof(rel));
                     rel.leftStick.x = rel.leftStick.y = rel.rightStick.x = rel.rightStick.y = 128;
                     rel.connected = 1; rel.quat.w = 1.0f; rel.accel.y = 1.0f;
-                    inject_pad(slot_token, slot, &session, &rel); /* release everything first */
+                    inject_pad(slot_token, slot, &session, &rel, 0); /* release everything first */
                     sc2_link_grace_until = 0;
                     sc2_vda_detach(slot_token, slot, &session, &assignment_token,
                                    sc2_pause_is_active() ? "paused" : "DualSense in control");
@@ -1838,7 +1843,7 @@ main_loop: ;
                     lost.rightStick.x = lost.rightStick.y = 128;
                     lost.connected = 1; lost.quat.w = 1.0f; lost.accel.y = 1.0f;
                     ds_handoff_sc2_session(0);
-                    inject_pad(slot_token, slot, &session, &lost); /* neutralize, keep pad */
+                    inject_pad(slot_token, slot, &session, &lost, 0); /* neutralize, keep pad */
                     sc2_link_grace_until = recovery_ms + SC2_LINK_GRACE_MS;
                     gp_log("slot[%d] controller link lost; holding owned virtual pad for %u ms\n",
                            slot, (unsigned)SC2_LINK_GRACE_MS);
@@ -1885,7 +1890,7 @@ main_loop: ;
                 assignment_token = 0;
                 gp_log("slot[%d] button activity seen; account binding remains console-controlled\n", slot);
             }
-            inject_pad(slot_token, slot, &session, &pad);
+            inject_pad(slot_token, slot, &session, &pad, report_valid && sc2_link);
         }
     }
 

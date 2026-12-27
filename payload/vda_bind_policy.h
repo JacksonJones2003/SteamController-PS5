@@ -35,3 +35,29 @@ static inline int32_t vda_bind_target(int list_result, const int32_t users[4],
     }
     return count == 1 ? foreground : -1;
 }
+
+/* Only validated input can arm or replay the system button. A release-only
+ * frame cancels both a pending press and any remaining replay window. */
+typedef struct {
+    uint64_t until;
+    int pending;
+} vda_ps_replay_t;
+
+static inline int vda_ps_replay(vda_ps_replay_t *ps, int input, int creating,
+                                int ready, int pressed, uint64_t now) {
+    if (!input) {
+        *ps = (vda_ps_replay_t){0};
+        return 0;
+    }
+    if (!ready) {
+        if (creating && pressed) ps->pending = 1;
+        return 0;
+    }
+    if (ps->pending) {
+        ps->pending = 0;
+        ps->until = now + 150;
+    }
+    if (now < ps->until) return 1;
+    ps->until = 0;
+    return pressed;
+}

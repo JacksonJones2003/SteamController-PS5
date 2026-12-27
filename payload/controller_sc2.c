@@ -379,8 +379,7 @@ int sc2_handle_packet(const uint8_t *b, uint32_t len, ScePadData *o, int *link,
          * reports are ignored, but malformed input cannot leave stale buttons
          * or touch contacts held in the virtual pad. */
         sc2_neutralize_pad(o);
-        *link = 1;
-        sc2_status_set_input(0, 1);
+        sc2_status_set_input(0, *link);
         sc2_input_state_reset(input_state);
         sc2_gyro_reset();
         sc2_gyro_set_moving(0);
@@ -395,7 +394,7 @@ int sc2_handle_packet(const uint8_t *b, uint32_t len, ScePadData *o, int *link,
             sc2_neutralize_pad(o);
             return 1;
         }
-        if (decoded.data.wireless.event == 2) *link = 1;
+        /* Wake alone does not establish a fresh input stream. */
         return 0;
     }
     if (decoded.kind == STEAM_REPORT_BATTERY) {
