@@ -405,3 +405,7 @@ At `f89f3dc903d4acb9b6c99b864bc911bc086b3c1a`, disabling previously enabled hook
 P0-LINK-NEUTRAL-01 blocks DEV. Host replay with a mock ready slot showed the pending PS bit overlaid on a neutral report at link loss. An invalid known input can also set the link and live status true. See [F128](../docs/development/RELEASE_AUDIT_2026-12-27.md#f128). Require zero output buttons without replay or binding on loss and valid input before recovery. Native behavior NOT_RUN.
 
 Open P1/P2 items and acceptance cases [F129–F138](../docs/development/RELEASE_AUDIT_2026-12-27.md#f129) cover profile state, saves, diagnostics, feedback and UI. These do not resolve GitHub issues #10–12.
+
+## 2026-12-27 — resolution of local audit blockers
+
+P0-RUNTIME-POLICY-01 and P0-LINK-NEUTRAL-01 RESOLVED in code and host tests at `61b0042d58d007b35e3361f42572d487910797d8`. See [audit follow-up](../docs/development/RELEASE_AUDIT_2026-12-27.md). F129–138 also addressed. No conclusions about physical feedback, Media or startup on the reported firmware. GitHub #10, #11 and #12 still require external evidence. Hardware H-01/02/03/04/05/09/12 remain BLOCKED.

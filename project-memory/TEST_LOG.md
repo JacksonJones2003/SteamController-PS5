@@ -1675,3 +1675,12 @@ Expected failures before edits on arm64: test_game_hooks returned 134 on the fai
 2026-12-27 F133/136/137 follow-up — clean Chromium rerun exposed a fixture race between two evaluations and the background status poll. Replaced that override with a scoped phone status response. 283 checks PASS on rerun. Missing method/drop in the text report reproduced with test_diagnostics, corrected and rerun PASS. Startup log now distinguishes unavailable game hooks from independent classic rumble.
 
 2026-12-27 negative rerun — at eef4e34 the normal and sanitizer suites reached test_pid_file_contract then failed its old literal for disabled vibration forwarding. Updated that log expectation to distinguish unavailable classic rumble and the startup message for disabled hooks. Kept all import, resolution and polling assertions. Targeted 12 tests PASS.
+
+## Local fixes 2026-12-27
+
+Source `61b0042d58d007b35e3361f42572d487910797d8`, independent clean local clones. VERIFIED_HOST_TEST.
+
+- `make -C tests clean test` and `make -C tests sanitize` exited 0. Each invoked 56 C test binaries and 74 Python tests. The native arm64 run skipped amd64 trap execution in each suite. Separate `clang -arch x86_64 -std=c11 -O2 -Wall -Wextra -Werror -pedantic -mno-red-zone -Ipayload tests/test_ps5_at_abi.c -o /tmp/scps5-abi && arch -x86_64 /tmp/scps5-abi` PASS via Rosetta, no kernel calls.
+- `python3 payload/gen_html.py && bash scripts/run_webui_browser.sh` PASS 283 checks in Chromium against loopback RAM. Generated 758763 bytes, 41 icons and four controller images. Header byte-identical to clean SDK build. The phone fixture now returns limited connected status on every poll after pairing.
+- VERIFIED_PS5_BUILD with SDK v0.43 and LLVM 18. `make -C payload clean all` with PS5_PAYLOAD_SDK and LLVM_CONFIG set, zero warnings. `python3 scripts/check_settings_tile_elf.py --readelf /opt/homebrew/opt/llvm@18/bin/llvm-readelf payload/ghost-control-ps5.elf` PASS. Source SHA and unchanged version v1.6.5-experimental found in ELF. Ignored local file `output/local-61b0042/SteamController-PS5-local-61b0042-experimental.elf`, 2331120 bytes, SHA-256 `2fab4b14e73bca59d61b38d36794c9753a1a81266db1070333ae5f8413486764`. Sidecar verified with shasum. Distinct from published assets.
+- `python3 scripts/check_release_gate.py` returned 1 as expected for H-01/02/03/04/05/09/12. Hardware, firmware, physical touch, game feedback, real timeout behavior, console performance and native browser NOT_RUN by request. No deployment, publication or console access.

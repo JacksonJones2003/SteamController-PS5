@@ -1,5 +1,11 @@
 # Current — published v1.6.5-experimental (2026-12-01)
 
+## 2026-12-27 — local fixes after the audit
+
+Local candidate `61b0042d58d007b35e3361f42572d487910797d8`. F127–F138 addressed in source. Both local DEV code blockers cleared. Normal, ASan/UBSan, Chromium 283, SDK v0.43 and ELF dependency checks passed. Published v1.6.5 remains unchanged. No push or physical session. See [fixes](../docs/development/RELEASE_AUDIT_2026-12-27.md) and [test log](TEST_LOG.md#local-fixes-2026-12-27).
+
+Next offline check after any changes: `make -C tests clean test && make -C tests sanitize && python3 payload/gen_html.py && bash scripts/run_webui_browser.sh`. Run `python3 scripts/check_release_gate.py` to enumerate the seven outstanding hardware gates. PS5 testing remains out of scope. The audit entry below describes the earlier revision.
+
 ## 2026-12-27 — release audit, local DEV packaging blocked
 
 [Audit F127–F138](../docs/development/RELEASE_AUDIT_2026-12-27.md) on main `f89f3dc903d4acb9b6c99b864bc911bc086b3c1a`. P0-RUNTIME-POLICY-01 and P0-LINK-NEUTRAL-01 are open in the local DEV manifest. No payload change. Start with a failing disable → bridge → reload test in `tests/test_game_hooks.c` using the production policy update path. Check for zero PS on loss before reconnect work. Console tests and release remain blocked.

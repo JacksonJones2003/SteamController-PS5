@@ -307,3 +307,7 @@ New host regression covers ABI/encoding, finite quaternion, unknown bits, open/A
 ## 2026-12-27 — F127–F138, source and host release audit
 
 [Full evidence, pinned source links and acceptance checks](../docs/development/RELEASE_AUDIT_2026-12-27.md) for [f89f3dc](https://github.com/MNeroba/SteamController-PS5/tree/f89f3dc903d4acb9b6c99b864bc911bc086b3c1a). F127 policy re-enable/write failure and F128 neutral PS replay/false reconnect are VERIFIED_HOST_TEST with platform substitutes and block DEV locally. F129–F133 cover inactive-profile reset, deleted override, conflict confirmation, list loading and haptic UI. F134 is a VERIFIED_CODE scheduling risk without measured device timing. F135–F138 cover policy reporting, offline/phone telemetry, feedback source and mobile target geometry. All physical effects remain unverified. No upstream code was copied.
+
+## 2026-12-27 — F127–F138 local disposition
+
+VERIFIED_CODE, VERIFIED_HOST_TEST and VERIFIED_PS5_BUILD for `61b0042d58d007b35e3361f42572d487910797d8`. [Results and source locations](../docs/development/RELEASE_AUDIT_2026-12-27.md), [commands and limitations](TEST_LOG.md#local-fixes-2026-12-27). Prior negative observations remain applicable to f89f3dc. Physical console behavior remains HYPOTHESIS.
