@@ -151,6 +151,29 @@ async (page) => {
       const text=$('#nowBadge').textContent;status=previous;renderNow();
       return text.includes('Default')&&text.includes('Browser fixture')&&!text.includes('Locked: Default');
     }),'unreadable locked profile distinguishes the requested profile and the fallback');
+    check(await tv.evaluate(async()=>{
+      const names=['lateCopy','Late copy'];let writes=0;
+      window.confirm=()=>true;window.prompt=()=>names.shift();
+      window.fetch=async(path,opt={})=>{
+        const res=await baseFetch(path,opt);
+        if(opt.method==='POST'){writes++;await res.text();throw new DOMException('timeout','AbortError')}
+        return res;
+      };
+      await $('#dup').onclick();
+      const copied=editing==='lateCopy'&&cur.name==='Late copy';
+      await $('#del').onclick();window.fetch=baseFetch;
+      return copied&&editing==='default'&&!profiles.some(p=>p.id==='lateCopy')&&writes===2;
+    }),'lost create and delete replies are reconciled without repeating either write');
+    check(await tv.evaluate(async()=>{
+      setSl('DEADZONE',18);
+      window.fetch=(path,opt={})=>{
+        if(path==='/api/recover-default')throw new DOMException('timeout','AbortError');
+        return baseFetch(path,opt);
+      };
+      await $('#recoverDefault').onclick();window.fetch=baseFetch;
+      const kept=cur.DEADZONE==='18'&&isDirty();
+      await load('default',true,false);return kept;
+    }),'unknown Default recovery outcome retains an existing draft');
     await tv.evaluate(()=>{
       window.stalls=[];
       window.fetch=(path,opt={})=>{
@@ -317,9 +340,12 @@ async (page) => {
     check(await phone.evaluate(()=>!isDirty()&&parse(saved).DEADZONE==='12'),'re-pair refreshes a clean editor and revision');
     await phone.evaluate(()=>{cur.DEADZONE='26';render()});
     paired=false;await phone.locator('#phonePair[open]').waitFor();
+    await page.request.post('http://127.0.0.1:8765/api/profile?id=default',{data:'DEADZONE=15\n'});
     await phone.locator('#phonePin').fill(pin);await phone.locator('#phonePairForm button').tap();
     await phone.waitForFunction(()=>$('#conn').textContent==='Controller connected'&&!$('#phonePair').open);
-    check(await phone.evaluate(()=>isDirty()&&cur.DEADZONE==='26'),'warm re-pair preserves the open draft');
+    await phone.waitForFunction(()=>!$('#conflict').hidden,null,{timeout:3500});
+    check(await phone.evaluate(()=>isDirty()&&cur.DEADZONE==='26'&&parse(saved).DEADZONE==='12'),
+      'warm re-pair signals a changed revision and preserves the open draft');
     await page.locator('#phoneOpen').click();
     await page.waitForFunction(()=>document.querySelector('#phoneNote').textContent==='Phone connected');
     await page.locator('#phoneStop').click();

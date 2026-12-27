@@ -1311,13 +1311,13 @@ async function canLeaveProfile(){
 }
 function operationCurrent(ticket,stamp){return ticket===navigationGeneration&&stamp===draftStamp()&&!$("#sheet").classList.contains("show")}
 function commitProfile(id,loaded,revision,push){
-    ++editorGeneration;editorRevision=revision;editing=id;
-    $("#loadError").hidden=$("#conflict").hidden=true;
-    cur=loaded;saved=fmt(cur);saveUnconfirmed=false;pendingSave=null;
-    $("#profileFields").disabled=false;$("#profileFields").removeAttribute("inert");
-    $("#profileRecovery").hidden=true;selectEditor();render();
-    if(history.state?.profileLocation)history.replaceState(null,"",location.hash);
-    syncHash(push);return true;
+  ++editorGeneration;editorRevision=revision;editing=id;
+  $("#loadError").hidden=$("#conflict").hidden=true;
+  cur=loaded;saved=fmt(cur);saveUnconfirmed=false;pendingSave=null;
+  $("#profileFields").disabled=false;$("#profileFields").removeAttribute("inert");
+  $("#profileRecovery").hidden=true;selectEditor();render();
+  if(history.state?.profileLocation)history.replaceState(null,"",location.hash);
+  syncHash(push);return true;
 }
 async function rejoinEditor(){
   // Pairing can finish while a previous draft or its binding sheet is open.
@@ -1352,7 +1352,17 @@ $("#recoverDefault").onclick=async()=>{
     try{await timedApi("/api/recover-default",{method:"POST"})}
     catch(e){if(e.status)throw e;confirmed=false}
     await refreshList();
-    if(operationCurrent(ticket,stamp)&&!await loadAuthorized("default",ticket,stamp))return;
+    if(!operationCurrent(ticket,stamp))return;
+    // A readable Default does not prove that our recovery request committed.
+    // Keep an existing draft until the user explicitly reloads or discards it.
+    if(!confirmed&&isDirty()){
+      const read=await fetchProfile("/api/profile?id=default",{cache:"no-store"});
+      if(!operationCurrent(ticket,stamp))return;
+      if(editing==="default"&&read.revision!==editorRevision)$("#conflict").hidden=false;
+      toast("Default is readable. Recovery not confirmed. Your draft is still open.");
+      return;
+    }
+    if(!await loadAuthorized("default",ticket,stamp))return;
     toast(confirmed?"Default recovered; previous file retained in profiles/default.ini.recovery.*":
       "Recovery reply lost. Check Default before continuing.");
   }catch(e){toast("Recovery failed: "+e.message)}
