@@ -447,6 +447,7 @@ static void feedback_boundaries(void) {
             else CHECK(first<0);
         }
         sc2_haptic_session_abandon(owner);
+        async_fake=(fake_usb_t){0}; /* Drop borrowed endpoint and frame pointers. */
     }
     fail_ctrl=0;
 }
