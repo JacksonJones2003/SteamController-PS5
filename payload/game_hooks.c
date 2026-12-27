@@ -237,7 +237,7 @@ static void *hooks_thread(void *arg) {
     (void)arg;
     char cur[SC2_ID_MAX + 1] = "";
     int64_t title_since = 0, next_try = 0, next_stat = 0;
-    int tries = 0, rumbling = 0;
+    int tries = 0, rumbling = 0, recover_motor = 0;
     uint32_t last_vseq = 0, last_pad_seq = 0, last_native_act = 0, last_aseq = 0, last_tseq = 0;
     int64_t last_hap_ms = 0;
     int last_in = -1, last_vib = -1, rollback_pending = 0;
@@ -263,7 +263,7 @@ static void *hooks_thread(void *arg) {
             snprintf(cur, sizeof(cur), "%s", t);
             last_in = want_in; last_vib = want_vib;
             title_since = strcmp(t, g.title) ? now : title_since;
-            tries = 0; next_try = 0; last_vseq = 0; last_tseq = 0;
+            tries = 0; next_try = 0; last_vseq = 0; last_tseq = 0; recover_motor = 0;
             sc2_trigfx_clear(); sc2_trigfx_enable(0);
             pthread_mutex_lock(&g_lock);
             snprintf(g.title, sizeof(g.title), "%s", t);
@@ -324,6 +324,7 @@ static void *hooks_thread(void *arg) {
             feedback_update(0, 0);
             rumbling = 0; last_hap_ms = 0;
             active_set(0); g.pid = -1; g.args = 0; title_since = now; tries = 0;
+            last_vseq = 0; recover_motor = 0;
             last_tseq = 0; sc2_trigfx_clear(); sc2_trigfx_enable(0);
             set_state(1, "game restarted, hooking again");
             continue;
@@ -359,6 +360,11 @@ static void *hooks_thread(void *arg) {
         int sc2_active = conn && (want_in ? (owner == 1) : 1);
 
         int feedback_ready = have_st && sc2_active && (want_vib || settings.audio_on);
+        /* A temporary read error stops the motor but does not advance
+         * vseq. Restore only from a new successful read for this owner.
+         * Audio blocks are events, never replay a cached block. */
+        if (!sc2_active || !want_vib) recover_motor = 0;
+        else if (!have_st && rumbling && !last_hap_ms) recover_motor = 1;
         feedback_update(1, feedback_ready);
         if (!feedback_ready) { rumbling = 0; last_hap_ms = 0; }
 
@@ -382,6 +388,7 @@ static void *hooks_thread(void *arg) {
         /* audio haptics (PS5 games): actuator levels → Steam Controller rumble,
          * only while the Steam Controller is the active pad */
         if (have_st && settings.audio_on && sc2_active && st.aseq != last_aseq) {
+            recover_motor = 0;
             last_aseq = st.aseq; last_hap_ms = now;
             if (sc2_status_haptics_available()) {
                 uint32_t l = st.hap_l * 3u, r = st.hap_r * 3u;   /* voice-coil levels are small */
@@ -405,10 +412,12 @@ static void *hooks_thread(void *arg) {
 
         /* classic vibration (PS4 games): forward to SC2 while it is the active pad */
         if (have_st) {
-            if (want_vib && sc2_active && st.vseq != last_vseq) {
-                if (!last_vseq) LOG("game hooks: first vibration from %s (handle 0x%08x)\n", cur, (uint32_t)st.vhandle);
-                last_vseq = st.vseq;
+            if (want_vib && sc2_active && (st.vseq != last_vseq || recover_motor)) {
                 if (sc2_status_haptics_available()) {
+                    if (!last_vseq) LOG("game hooks: first vibration from %s (handle 0x%08x)\n", cur, (uint32_t)st.vhandle);
+                    last_vseq = st.vseq;
+                    recover_motor = 0;
+                    last_hap_ms = 0;
                     game_rumble((uint16_t)(st.vlarge << 8), (uint16_t)(st.vsmall << 8));
                     rumbling = st.vlarge || st.vsmall;
                 }

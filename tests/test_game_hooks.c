@@ -31,12 +31,12 @@ void sc2_select_status(char *title, char *active, char *override_id) {
     override_id[0] = '\0';
 }
 
-static _Atomic int mock_left, mock_read_failure;
+static _Atomic int mock_left, mock_read_failure, mock_sequence, mock_large;
 void sc2_haptic_rumble_set(uint16_t left, uint16_t right) { atomic_store(&mock_left,left); (void)right; }
 void sc2_trigfx_clear(void) {}
 void sc2_trigfx_enable(int on) { (void)on; }
 void sc2_trigfx_set(int trigger, const uint8_t cmd[56]) { (void)trigger; (void)cmd; }
-int sc2_status_haptics_available(void) { return 0; }
+int sc2_status_haptics_available(void) { return 1; }
 int sc2_gyro_is_moving(void) { return 0; }
 
 int pb_hooks_install(int want_input, int want_vibe, int want_audio,
@@ -58,6 +58,8 @@ int pb_hooks_read(pid_t pid, intptr_t args, PbStatus *status) {
     (void)pid; (void)args;
     if (atomic_load(&mock_read_failure)) return -1;
     memset(status, 0, sizeof(*status));
+    status->vseq = atomic_load(&mock_sequence);
+    status->vlarge = atomic_load(&mock_large);
     return 0;
 }
 
@@ -271,6 +273,23 @@ int main(void) {
     atomic_store(&mock_read_failure,0);
     for(int i=0;i<100 && game_hooks_feedback().source!=FEEDBACK_GAME;i++)pause_ms(10);
     assert(game_hooks_feedback().source==FEEDBACK_GAME && !atomic_load(&mock_left));
+
+    /* Recover only the freshly read motor level, even when vseq did not
+     * advance while the source was unreadable. */
+    atomic_store(&mock_large,32);
+    atomic_store(&mock_sequence,42);
+    for(int i=0;i<100 && atomic_load(&mock_left)!=8192;i++)pause_ms(10);
+    assert(atomic_load(&mock_left)==8192);
+    for(int level=16;level>=0;level-=16) {
+        atomic_store(&mock_read_failure,1);
+        for(int i=0;i<100 && game_hooks_feedback().source==FEEDBACK_GAME;i++)pause_ms(10);
+        assert(game_hooks_feedback().source!=FEEDBACK_GAME && !atomic_load(&mock_left));
+        atomic_store(&mock_large,level);
+        atomic_store(&mock_read_failure,0);
+        for(int i=0;i<100 && (game_hooks_feedback().source!=FEEDBACK_GAME ||
+            atomic_load(&mock_left)!=level*256);i++)pause_ms(10);
+        assert(game_hooks_feedback().source==FEEDBACK_GAME && atomic_load(&mock_left)==level*256);
+    }
 
     /* A permanent target write failure must not make payload shutdown hang. */
     atomic_store_explicit(&mock_remove_calls, 0, memory_order_relaxed);
