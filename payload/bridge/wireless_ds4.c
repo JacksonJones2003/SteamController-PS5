@@ -7034,21 +7034,13 @@ int32_t pb_set_trigger_stub(int32_t handle, const uint8_t *param, PbArgs *a)
 __attribute__((noinline, used, section(".text.pbhooks")))
 int32_t pb_get_trigger_state_stub(int32_t handle, int32_t *state, PbArgs *a)
 {
-    (void)handle;
-    if (!state || !a || a->magic != PB_MAGIC) return -1;
-    /* Do not call the original scePadGetTriggerEffectState or scePadReadState
-     * from inside this hook: the first version did and crashed Astro Bot
-     * right after the first trigger effect. Trigger travel arrives via
-     * pb_hooks_publish_triggers() from the payload's own input loop. */
-    uint8_t l2 = a->tf_l2, r2 = a->tf_r2;
-    for (int t = 0; t < 2; t++) {
-        uint32_t mode = 0;
-        __builtin_memcpy(&mode, a->tcmd[t], 4);
-        int32_t s = sc2_trigger_effect_state(mode, a->tcmd[t] + 8,
-                                             t ? r2 : l2, a->tf_state[t]);
-        a->tf_state[t] = s;
-        state[t] = s;
-    }
+    /* DIAGNOSTIC BUILD: no-op hook. Writes two zero states, reads nothing
+     * from PbArgs, returns 0. Isolates hook mechanism/state write from the
+     * trigger-state mapping and PbArgs reads. */
+    (void)handle; (void)a;
+    if (!state) return -1;
+    state[0] = 0;
+    state[1] = 0;
     return 0;
 }
 /* ── audio ports ───────────────────────────────────────────────────── */
