@@ -1990,3 +1990,8 @@ EXTERNAL_HARDWARE for earlier code only. [Issue 11](https://github.com/MNeroba/S
 - **Host tests:** full `make -C tests test` exited 0 after the port. Browser tests not run (`playwright-cli` unavailable).
 - **Cleanup:** after capturing logs, the temporary BFpilot helper/worker, data, Media tile and `local/bfpilot` slot were removed; `local/kstuff`, the new payload and the kstuff-first autoload were retained.
 - **NOT_RUN:** actual Astro Bot haptic/trigger feel, post-reboot kstuff autoload, physical Swipe feel, gameplay/user-assignment acceptance, native DualSense coexistence, motion/touch, sanitizers, Chromium/WebKit, 13.60, phone access.
+
+## PCM haptics — reported PS5 crash (2026-12-28)
+
+- The 587c4b8 PortGetState/raw-PCM build (pcm3) was tested on 14.42. AudioOut2 port discovery worked (`audio ports hap=1 ... kind=1 api=2 fmt=1 ch=2 len=256 rate=48000 pcm=0`), but games exited immediately after adoption and before any raw PCM/0x86/0x88 line. The user then reported that the PS5 crashed and the host became unreachable.
+- **Do not repeat or deploy the PCM builds (pcm/pcm2/pcm3) without a hardware crash review.** The experiment is paused; no raw PCM frame or 0x86/0x88 playback was ever observed. The last stable pre-PCM build is `local/steamcontroller-ps5-fw1442-swipe-mp` (source 70c8289).

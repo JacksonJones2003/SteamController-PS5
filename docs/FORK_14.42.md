@@ -1,5 +1,14 @@
 # PS5 firmware 14.42 fork
 
+> **PCM haptics builds withdrawn (2026-12-28).** The experimental AudioOut2
+> raw-PCM builds (`pcm`, `pcm2`, `pcm3`; source `587c4b8` and its parents) are
+> not for deployment: the user reported a PS5 crash after the `pcm3`
+> PortGetState/raw-capture build was installed, with the console becoming
+> unreachable. No raw PCM frame or `0x86`/`0x88` output was ever observed. The
+> last stable pre-PCM build remains `local/steamcontroller-ps5-fw1442-swipe-mp`
+> (source `70c8289`). Do not rerun the PCM builds without a hardware crash
+> review. See `project-memory/SESSION_LOG.md` and `TEST_LOG.md`.
+
 This fork builds the upstream v1.7.0 source with PS5 Payload SDK commit
 `dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0`, the SDK revision that adds firmware
 14.42 support. The relevant SDK change adds `0x14420000` to the CRT kernel

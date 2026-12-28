@@ -1850,3 +1850,9 @@ The owner retained Dependabot and changed the GitHub Actions version check from 
 - Game hooks then passed the remote-call check but failed `-10 (mprotect failed)`. Ported PoorDS4 v0.3.1-beta.6's `protection_limit.h`/`game_process_watch.h` and remote-mprotect widening into the vendored bridge, source `70c8289`; target build and full host suite passed.
 - Installed the protection-fix build as `local/steamcontroller-ps5-fw1442-swipe-mp`; autoload now begins with `local/kstuff`. Game hooks installed on PPSA02225 (Ghost of Tsushima): 1 vibration/trigger and 2 audio slots, and the control line. Actual Astro Bot haptic feel, post-reboot autoload and Swipe feel remain user checks.
 - Removed the temporary BFpilot helper, worker, data and Media tile; kept kstuff, the new payload and the autoload. See FORK-10 in [FORK_14.42](FORK_14.42.md).
+
+## 2026-12-28 — reported PS5 crash after PCM build (goal paused)
+
+- The user reported "this crashed my ps5" after the 587c4b8 PortGetState/raw-PCM build (slot `local/steamcontroller-ps5-fw1442-swipe-pcm3`) was installed. The console became network-unreachable; the last recorded games exited immediately after the haptic port was adopted and before any raw PCM/0x86/0x88 stream.
+- No further console commands or PCM installs were run. The PCM goal was paused. The most likely suspect is the experimental in-game AudioOut2 `sceAudioOut2PortGetState`/raw-capture path in the game audio hook; the last stable pre-PCM build remains `local/steamcontroller-ps5-fw1442-swipe-mp` (source 70c8289, artifact 8b21d277…), with kstuff.
+- Pending: user recovery/status; roll back the autoload from pcm3 to the pre-PCM stable slot, remove the PCM/BFpilot experiment, and decide whether kstuff should remain. Do not run pcm/pcm2/pcm3 again.
