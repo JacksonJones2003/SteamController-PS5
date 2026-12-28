@@ -120,6 +120,16 @@ This is experimental software. Keep the native DualSense available, support one
 Steam Controller session, and do not repeatedly relaunch the payload while
 virtual-device ownership or cleanup is unresolved.
 
+## Adaptive-trigger state reporting (2026-12-28)
+
+Astro Bot's two-stage trigger actions (map boost, Twin-Frog Gloves) query
+`scePadGetTriggerEffectState` and act on the state of the adaptive-trigger
+effect they requested. The fork's game hooks now intercept that query and
+report off/feedback/weapon/vibration state from the game's 56-byte trigger
+command plus the SC2 trigger travel, with the weapon-fired latch. This reports
+the requested effect state; it does not add physical trigger resistance. See
+FORK-11 and `payload/sc2_trigger_state.h`.
+
 ## Build receipt
 
 - Artifact: 2,377,080 bytes, SHA-256 `851cf7fc804dd5276e57e0f2e33c2572f1aefd70e12ed28ad3e9ffaa6e3aca11`

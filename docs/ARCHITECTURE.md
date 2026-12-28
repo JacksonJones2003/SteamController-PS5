@@ -111,7 +111,7 @@ Feedback reachability: the virtual DualSense exposes classic DualShock-4-style r
 
 `PS5Backend`: isolated `VirtualDualSense` default; firmware-specific ShellUI bridges/hooks behind opt-in capability checks. Never let generic input modules call `libScePad` or ptrace. Backend can expose `CAP_TOUCH`, `CAP_IMU`, `CAP_FEEDBACK` only if implemented and tested.
 
-`Feedback`: typed intensity/time/effect events, routing by current slot generation, safe intensity bounds, haptic/rumble fallbacks, output coalescing and cancellation. No feedback loop calling transport under a slot lock. No physical resistance on Steam triggers; can translate signals to haptic events.
+`Feedback`: typed intensity/time/effect events, routing by current slot generation, safe intensity bounds, haptic/rumble fallbacks, output coalescing and cancellation. No feedback loop calling transport under a slot lock. No physical resistance on Steam triggers; can translate signals to haptic events. The game hooks also intercept `scePadGetTriggerEffectState` and report the state of the game-requested adaptive trigger (off/feedback/weapon/vibration) from that command and the SC2 trigger travel. `payload/sc2_trigger_state.h` owns this mapping and the weapon-fired latch; the Steam Controller still has no physical trigger resistance.
 
 `WebControl`: bounded same-origin mutations through the application layer with loopback control and explicit phone enrollment; documented schema with version, error codes, limits, profile data migrations. No raw input socket enabled in release. Avoid conflicting web ports if selected base already has them.
 

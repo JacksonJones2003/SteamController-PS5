@@ -248,3 +248,17 @@ VERIFIED_CODE, REFERENCE_ONLY. Independent implementations using existing projec
 | F205 | [React, ReactDOMInput.js L121–132](https://github.com/facebook/react/blob/ae74234eae6ebd62f19190731278e20bc1c37d51/packages/react-dom-bindings/src/client/ReactDOMInput.js#L121-L132) | Compare numeric values before writing DOM state. |
 | F206 | [Ky, timeout.ts L8–33](https://github.com/sindresorhus/ky/blob/f9a9f3889752d033f06335868fc44877fca04953/source/utils/timeout.ts#L8-L33) | Bound the request, abort on expiry and clear the timer. |
 | F207 | [libuv, bsd-ifaddrs.c L37–127](https://github.com/libuv/libuv/blob/5152db2cbfeb5582e9c27c5ea1dba2cd9e10759b/src/unix/bsd-ifaddrs.c#L37-L127) | Re-enumerate active interfaces with their addresses and netmasks. Listener selection and QR handling are local policy. |
+
+## Adaptive-trigger state reporting (2026-12-28)
+
+`payload/sc2_trigger_state.h` is an independently written host-tested mapping. The PS5 state contract and travel-zone mapping were compared against these public references; no code was copied verbatim.
+
+| Reference | Revision | Used for |
+|---|---|---|
+| [KytyPS5 trigger-effect state fix](https://github.com/Jetsku/KytyPS5/commit/3c62359e05854ea3ae8f09d176ae2f82d3bbf817) (GPL-3.0) | `3c62359e05854ea3ae8f09d176ae2f82d3bbf817` | travel-zone `pos` formula, standby/pulling/fired states, weapon-fired latch |
+| [OmniPad-CE PR #38](https://github.com/jpemendonca/OmniPad-CE/pull/38) | PR #38 | Astro Bot two-stage trigger state behavior (map boost, Twin-Frog Gloves), state codes |
+| [blackbearreloaded PS5 native pad research](https://github.com/blackbearreloaded/ps5-native-gamepad-input-research/commit/17aaa5602b5cdbf73d18f58ea74c270538f97fab) | `17aaa5602b5cdbf73d18f58ea74c270538f97fab` | state values -1..7 (intercepted/off/feedback/weapon/vibration) |
+| [AnyPS5 libScePad debt notes](https://github.com/boykopovar/AnyPS5/blob/main/docs/dev/debt/libScePad.md) | main at review | `scePadGetTriggerEffectState` output contract |
+| PS5 Payload SDK `prospero-nid` | `dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0` | verified `scePadGetTriggerEffectState` NID `znaWI0gpuo8` |
+
+The NID was verified with the pinned SDK tool (`prospero-nid scePadGetTriggerEffectState` → `znaWI0gpuo8`). The Steam Controller still has no trigger force actuator; the fix only reports the requested effect's state from the game's own command and the SC2 trigger travel.

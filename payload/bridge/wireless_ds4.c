@@ -38,6 +38,7 @@
 #include "protection_limit.h"
 #include "game_process_watch.h"
 #include "../game_hook_safety.h"
+#include "../sc2_trigger_state.h"
 #include "../credential_kernel.h"
 #include "../diagnostics.h"
 
@@ -3850,7 +3851,7 @@ _Static_assert(offsetof(GameBridgeDynlibSectionPrefix, symtab) == 0x28,
 _Static_assert(offsetof(GameBridgeDynlibSectionPrefix, plt_rela) == 0x48,
                "rtld PLT relocation offset changed");
 
-#define GB_KINDS 14u           /* 7 read/info kinds + SetVibration + SetTriggerEffect + 5 audio (PuckbridgePS5) */
+#define GB_KINDS 15u           /* 7 read/info + SetVibration + SetTriggerEffect + 5 audio + GetTriggerEffectState */
 static unsigned g_gb_kind_limit = 7u;   /* 9 only while probing */
 int poords4_probe_only = 0;
 static int game_bridge_collect_import_hooks(
@@ -4057,7 +4058,8 @@ game_bridge_dump_modules_report(
             "scePadGetExtControllerInformation",
             "scePadSetVibration", "scePadSetTriggerEffect",
             "sceAudioOutOpen", "sceAudioOutOutput", "sceAudioOutOutputs",
-            "sceAudioOut2PortCreate", "sceAudioOut2PortSetAttributes"};
+            "sceAudioOut2PortCreate", "sceAudioOut2PortSetAttributes",
+            "scePadGetTriggerEffectState"};
         MOD_PRINT("\n--------------------------------------------------------------------------------\n");
         MOD_PRINT("Hooked Imports (%u hooks found):\n", hook_count);
         MOD_PRINT("--------------------------------------------------------------------------------\n");
@@ -4106,7 +4108,8 @@ game_bridge_collect_import_hooks(
         "scePadGetExtControllerInformation",
         "scePadSetVibration", "scePadSetTriggerEffect",
         "sceAudioOutOpen", "sceAudioOutOutput", "sceAudioOutOutputs",
-        "sceAudioOut2PortCreate", "sceAudioOut2PortSetAttributes"};
+        "sceAudioOut2PortCreate", "sceAudioOut2PortSetAttributes",
+            "scePadGetTriggerEffectState"};
     for (unsigned kind = 0; kind < GB_KINDS; ++kind) {
         memset(nids[kind], 0, sizeof(nids[kind]));
         nid_encode(names[kind], nids[kind]);
@@ -6798,7 +6801,7 @@ game_cache_find_table(
 
 #define PB_MAGIC       0x42505550u   /* "PUPB" */
 #define PB_MAX_HOOKS   16u
-#define PB_LAYOUT_VERSION 6u         /* bump whenever PbArgs OR the stub code changes */
+#define PB_LAYOUT_VERSION 7u         /* bump whenever PbArgs OR the stub code changes */
 #define PB_MAX_PORTS   24u
 #define PB_ZERO_BYTES  32768u
 #define PB_AUDIO_STALE_CALLS 120u
@@ -6829,6 +6832,7 @@ typedef struct {
     volatile uint32_t tseq;
     uint32_t r4;
     uint8_t  tcmd[2][56];             /* ScePadTriggerEffectCommand: u32 mode, pad, 48 bytes data */
+    int32_t  tf_state[2];             /* last scePadGetTriggerEffectState value per trigger */
     /* input (payload → game) */
     volatile uint32_t in_enabled;
     volatile uint32_t in_idx;
@@ -7021,6 +7025,34 @@ int32_t pb_set_trigger_stub(int32_t handle, const uint8_t *param, PbArgs *a)
     }
     return ((fn)(uintptr_t)a->orig[8])(handle, param);
 }
+/* scePadGetTriggerEffectState(handle, state): state is two int32 (L2, R2).
+ * Games such as Astro Bot check the state of the effect they requested (weapon
+ * standby/pulling/fired, feedback, vibration) before acting on L2/R2. Report
+ * it from the game's last command and the actual trigger travel, keeping the
+ * weapon-fired latch until the trigger returns below its start position. */
+__attribute__((noinline, used, section(".text.pbhooks")))
+int32_t pb_get_trigger_state_stub(int32_t handle, int32_t *state, PbArgs *a)
+{
+    typedef int32_t (*get_fn)(int32_t, int32_t *);
+    typedef int32_t (*read_fn)(int32_t, uint8_t *);
+    int32_t r = ((get_fn)(uintptr_t)a->orig[14])(handle, state);
+    if (r == 0 && state && a->magic == PB_MAGIC) {
+        uint8_t pad[PB_PAD_SIZE];
+        uint8_t l2 = 0, r2 = 0;
+        if (a->orig[0] && ((read_fn)(uintptr_t)a->orig[0])(handle, pad) == 0) {
+            l2 = pad[8]; r2 = pad[9];                  /* ScePadData.analogButtons */
+        }
+        for (int t = 0; t < 2; t++) {
+            uint32_t mode = 0;
+            __builtin_memcpy(&mode, a->tcmd[t], 4);
+            int32_t s = sc2_trigger_effect_state(mode, a->tcmd[t] + 8,
+                                                 t ? r2 : l2, a->tf_state[t]);
+            a->tf_state[t] = s;
+            state[t] = s;
+        }
+    }
+    return r;
+}
 /* ── audio ports ───────────────────────────────────────────────────── */
 
 static __attribute__((always_inline)) inline int
@@ -7208,6 +7240,7 @@ static const struct { unsigned kind; uintptr_t stub; int rcx; } k_pb_hooks[] = {
     { 11, (uintptr_t)pb_audio_outputs_stub,  0 },
     { 12, (uintptr_t)pb_audio2_create_stub,  1 },
     { 13, (uintptr_t)pb_audio2_setattr_stub, 1 },
+    { 14, (uintptr_t)pb_get_trigger_state_stub, 0 },
 };
 #define PB_N_KINDS (sizeof(k_pb_hooks) / sizeof(k_pb_hooks[0]))
 
@@ -7260,12 +7293,13 @@ pb_hooks_install_locked(int want_input, int want_vibe, int want_audio, pid_t *ou
         "scePadGetDataInternal", "scePadGetControllerInformation",
         "scePadGetExtControllerInformation", "scePadSetVibration", "scePadSetTriggerEffect",
         "sceAudioOutOpen", "sceAudioOutOutput", "sceAudioOutOutputs",
-        "sceAudioOut2PortCreate", "sceAudioOut2PortSetAttributes"};
+        "sceAudioOut2PortCreate", "sceAudioOut2PortSetAttributes",
+            "scePadGetTriggerEffectState"};
     intptr_t originals[GB_KINDS];
     uint32_t libaudio = 0;
     int have_audio = want_audio && get_lib_quiet(target, "libSceAudioOut", &libaudio) == 0;
     for (unsigned k = 0; k < GB_KINDS; k++)
-        originals[k] = k < 9 ? resolve_sym(target, libpad, nm[k])
+        originals[k] = (k < 9 || k == 14) ? resolve_sym(target, libpad, nm[k])
                              : (have_audio ? resolve_sym(target, libaudio, nm[k]) : 0);
     if (!poords4_kekcall_available()) { snprintf(why, why_n, "kstuff remote calls unavailable"); return -6; }
 
@@ -7319,7 +7353,7 @@ pb_hooks_install_locked(int want_input, int want_vibe, int want_audio, pid_t *ou
     uint32_t ns = 0, n_in = 0, n_vib = 0, n_aud = 0;
     for (uint32_t i = 0; i < hook_count && ns < PB_MAX_HOOKS; i++) {
         unsigned k = hooks[i].kind;
-        int is_in = (k <= 3), is_vib = (k == 7 || k == 8), is_aud = (k >= 9 && k <= 13);
+        int is_in = (k <= 3), is_vib = (k == 7 || k == 8 || k == 14), is_aud = (k >= 9 && k <= 13);
         if (originals[k] <= 0) continue;
         if ((is_in && want_input) || (is_vib && want_vibe) || (is_aud && want_audio)) {
             sel[ns++] = hooks[i]; n_in += is_in; n_vib += is_vib; n_aud += is_aud;
