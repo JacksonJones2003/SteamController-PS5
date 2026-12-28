@@ -1985,3 +1985,9 @@ EXTERNAL_HARDWARE for earlier code only. [Issue 11](https://github.com/MNeroba/S
 - **The first hardware test of `fw-14.42-trigstate` (71beb53, SHA 5973928d…) matched the new hook but crashed Astro Bot.** Log sequence: `game hooks: install on PPSA21564 → 1 (hooked 0 input, 3 vibration/trigger, 2 audio slot(s))`, `first vibration`, `first trigger effect`, then `install → -2 (no game process)` and `running title '(none)'`; the game relaunched and later the console stayed reachable (pldmgr/BFpilot up).
 - The trigger build was immediately rolled back to `local/steamcontroller-ps5-fw1442-swipe-mp`; autoload reset to the stable chain. The trigger-state build is withdrawn pending a crash review; **do not redeploy it**. The stable pre-trigger build has no two-stage state reporting, so the Astro Bot levels remain unfixed.
 - **Prime suspect:** the new `pb_get_trigger_state_stub` in `payload/bridge/wireless_ds4.c` (calls the original `scePadGetTriggerEffectState` and `orig[0]` read, writes two int32 states). It was the only new runtime code. Not proven.
+
+## Trigger-state hook crash review and safe rebuild (2026-12-28)
+
+- Review finding: `pb_get_trigger_state_stub` (71beb53) called the original `scePadGetTriggerEffectState` and the game's `scePadReadState` from inside the game's import hook. The hook matched (`3 vibration/trigger`), the log reached `first trigger effect`, and Astro Bot crashed; the console stayed up.
+- Fix (e301b84): removed both re-entrant calls. The payload now publishes SC2 trigger travel into `PbArgs.tf_l2/tf_r2` via `pb_hooks_publish_triggers()` every game-hook loop (independent of input merge); the stub computes the state from the game's captured trigger command and that travel, keeping the weapon-fired latch. `PB_LAYOUT_VERSION` 8.
+- Host full suite exit 0; target stub block 0x1960 (6496 bytes, under 16384). Deployed as `local/steamcontroller-ps5-fw1442-trigstate2` (pid 144); hardware test pending user launch of Astro Bot.

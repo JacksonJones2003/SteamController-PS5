@@ -1848,3 +1848,7 @@ The owner retained Dependabot and changed the GitHub Actions version check from 
 
 - Loaded `fw-14.42-trigstate` (71beb53) after the console recovered; log showed the third trigger hook (`3 vibration/trigger`) and `first trigger effect`, then Astro Bot died/relaunched. PS5 stayed reachable; no console crash.
 - Rolled back to stable `local/steamcontroller-ps5-fw1442-swipe-mp` (pid 120); autoload stable. Trigger-state fix withdrawn pending crash review. PCM goal remains blocked; no PCM code was loaded.
+
+## 2026-12-28 — trigger-state hook crash review and safe rebuild
+
+- Reviewed the 71beb53 crash: the stub called the original `GetTriggerEffectState` and `scePadReadState` from inside the hook. Removed both; trigger travel now comes from `pb_hooks_publish_triggers()` into `PbArgs.tf_l2/tf_r2`; state computed from `tcmd` + travel with the fired latch. Source e301b84, SHA 18812f8e33ce…; deployed as `local/steamcontroller-ps5-fw1442-trigstate2` (pid 144). Hardware test pending.

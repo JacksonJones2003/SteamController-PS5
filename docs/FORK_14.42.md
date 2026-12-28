@@ -120,13 +120,14 @@ This is experimental software. Keep the native DualSense available, support one
 Steam Controller session, and do not repeatedly relaunch the payload while
 virtual-device ownership or cleanup is unresolved.
 
-> **Trigger-state build withdrawn (2026-12-28).** The first hardware test of
-> the `fw-14.42-trigstate` build (`71beb53`) matched
-> `scePadGetTriggerEffectState` (`3 vibration/trigger`) and then crashed Astro
-> Bot after the first trigger effect; the PS5 stayed up and the game relaunched.
-> The build was rolled back to `local/steamcontroller-ps5-fw1442-swipe-mp`. Do
-> not deploy the trigger-state build until `pb_get_trigger_state_stub` is
-> reviewed. The stable build has no two-stage state reporting.
+> **Trigger-state hook (2026-12-28).** The first trigger build (`71beb53`)
+> matched `scePadGetTriggerEffectState` (`3 vibration/trigger`) and then crashed
+> Astro Bot after the first trigger effect because the hook called the original
+> `GetTriggerEffectState` and `scePadReadState` from inside the hook. Those
+> re-entrant calls were removed in `e301b84`: the payload publishes SC2 trigger
+> travel into `PbArgs.tf_l2/tf_r2` and the hook only computes/writes the state.
+> Deployed as `local/steamcontroller-ps5-fw1442-trigstate2`; in-game
+> confirmation pending. The stable pre-trigger slot remains installed.
 
 ## Adaptive-trigger state reporting (2026-12-28)
 
