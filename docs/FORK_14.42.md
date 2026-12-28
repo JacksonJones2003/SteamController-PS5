@@ -110,8 +110,9 @@ rumble/haptics, motion, touch or cleanup. Those checks remain to be performed.
   remain off by default. They target the 13.60 source and were not verified on
   14.42. Leave them off apart from the read-only bridge check.
 - **Unverified:** input in a named game, account/user assignment, native
-  DualSense coexistence, motion/touch, full gameplay haptics, phone access,
-  cleanup, disconnect/reconnect and 13.60 behavior.
+  DualSense coexistence, motion/touch, full gameplay haptics, physical feel of
+  the Swipe mode, phone access, cleanup, disconnect/reconnect and 13.60
+  behavior.
 
 ## Safety
 
@@ -121,11 +122,13 @@ virtual-device ownership or cleanup is unresolved.
 
 ## Build receipt
 
-- Artifact: 2,375,864 bytes, SHA-256 `eac453250effca7de4a5c71cdbe6c845de3c80f58e648826249922d21cd23c5c`
-- Source commit embedded in the ELF: `35bdd0db7927e1f34201f4851e2e01965fd5e0f4`
+- Artifact: 2,377,080 bytes, SHA-256 `851cf7fc804dd5276e57e0f2e33c2572f1aefd70e12ed28ad3e9ffaa6e3aca11`
+- Source commit embedded in the ELF: `c83fe3560d81b05387931475307f90df89829ecf`
 - SDK commit: `dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0`
-- Host tests: `make -C tests test`, exit 0
-- Console test: PS5 Slim CFI-2015 B01X, firmware 14.42, Payload Manager 0.6.6; final ELF loaded as `local/steamcontroller-ps5-fw1442` and serving while ASTRO BOT (`PPSA21564`) was running.
+- Host tests: `make -C tests test`, exit 0 (mapping 29 checks, profile 60 checks, SC2 relative-swipe case included)
+- Browser tests: NOT_RUN (`playwright-cli` not installed on the build host)
+- Console test: PS5 Slim CFI-2015 B01X, firmware 14.42, Payload Manager 0.6.6; the Swipe build is loaded as `local/steamcontroller-ps5-fw1442-swipe` and serving while ASTRO BOT (`PPSA21564`) was running. The Default profile is left-pad `SWIPE`, right-pad `DPAD`, both clicks `CROSS`.
+- Pre-Swipe artifact preserved at `dist/SteamController-PS5-fw1442-pre-swipe.elf`: 2,375,864 bytes, SHA-256 `eac453250effca7de4a5c71cdbe6c845de3c80f58e648826249922d21cd23c5c`, source `35bdd0db7927e1f34201f4851e2e01965fd5e0f4`.
 - Documentation and memory commits after the embedded source commit do not change runtime code.
 
 ## References

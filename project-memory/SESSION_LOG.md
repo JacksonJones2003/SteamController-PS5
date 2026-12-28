@@ -1837,3 +1837,9 @@ The owner retained Dependabot and changed the GitHub Actions version check from 
 - User selected relative drag-scroll for the left pad, then reported that both D-pad and absolute Stick felt wrong in Astro Bot menus.
 - Implemented fork-only `PAD_SWIPE`/`SWIPE`: touch-down origin, displacement mapped to the corresponding stick, release recenters; UI option and help text. Profile/parser tests, mapping tests, and an SC2 packet origin/recenter test were added and pass. Full `make -C tests test` passed; browser tests were unavailable (`playwright-cli` not installed). Source commit and rebuilt ELF pending.
 - Researched kstuff availability: EchoStretch/kstuff-ng v1.06 advertises 1.00–14.42 support (`kstuff-14xx.elf`) and requires an existing exploit/loader with kernel R/W; elnino documents pldmgr finding `kstuff.elf` on USB. The current console has no kstuff payload, matching repeated `-6 (kstuff remote calls unavailable)`. No kernel payload installed; explicit approval required. See FORK-08.
+
+## 2026-12-28 UTC — Swipe build and install
+
+- Built source `c83fe3560d81b05387931475307f90df89829ecf` with SDK `dfcd88c`: 2,377,080 bytes, SHA-256 `851cf7fc804dd5276e57e0f2e33c2572f1aefd70e12ed28ad3e9ffaa6e3aca11`; embedded source verified.
+- Uploaded as `local/steamcontroller-ps5-fw1442-swipe`, set it as the autoload slot, changed the Default profile to `LPAD=SWIPE`/`RPAD=DPAD` with both clicks `CROSS`, and restarted while ASTRO BOT was running. The log shows `Default profile active`; the pre-Swipe slot remains installed. Physical menu feel still requires user testing.
+- Temporary BFpilot helper, worker, data and Media tile were removed; game hooks remain enabled but still fail `-6 (kstuff remote calls unavailable)`.
