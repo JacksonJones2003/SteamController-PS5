@@ -1,7 +1,8 @@
 /* Vendored from PoorDS4 (https://github.com/ItsBlurf/PoorDS4), GPL-3.0-or-later.
  * PuckbridgePS5 changes: import scan also recognises scePadSetVibration and
  * scePadSetTriggerEffect (probe only), and a read-only probe mode that stops
- * before anything is written to the game. See bridge/NOTICE.md. */
+ * before anything is written to the game. Includes the PoorDS4 v0.3.1-beta.6
+ * 14.x max-protection recovery and game-process watch. See bridge/NOTICE.md. */
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Optional wireless DualShock 4 bridge for native PS5 games.
  */
@@ -34,6 +35,8 @@
 #include <ps5/nid.h>
 
 #include "wireless_ds4.h"
+#include "protection_limit.h"
+#include "game_process_watch.h"
 #include "../game_hook_safety.h"
 #include "../credential_kernel.h"
 #include "../diagnostics.h"
@@ -98,6 +101,53 @@ poords4_remote_syscall(pid_t pid, uint64_t number,
         POORDS4_KEKCALL_REMOTE_SYSCALL);
 }
 
+extern int poords4_probe_only;
+static PoorDS4GameProcessWatch g_game_process_watch = {.fd = -1, .pid = -1};
+
+int
+wireless_ds4_game_bridge_image_state(pid_t game_pid)
+{
+    if (game_pid <= 0) return -1;
+    if (g_game_process_watch.pid != game_pid) {
+        if (poords4_game_process_watch_open(&g_game_process_watch, game_pid) != 0)
+            return 0; /* observation unavailable, like the upstream helper */
+    }
+    return poords4_game_process_watch_poll(&g_game_process_watch, game_pid);
+}
+
+static PoorDS4ProtectionRetry g_protection_retry;
+
+/* The original request always goes first. Earlier firmware, and any 14.x
+ * runtime that accepts it, never reaches the kernel map. The read-only bridge
+ * probe never widens protection. */
+static int64_t
+poords4_remote_mprotect(pid_t pid, intptr_t address, size_t length,
+                        int current, int wanted)
+{
+    uint64_t arguments[6] = {
+        (uint64_t)address, (uint64_t)length,
+        (uint64_t)(uint32_t)wanted, 0, 0, 0};
+    int64_t result = poords4_remote_syscall(pid, SYS_mprotect, arguments);
+    if (result == 0 || (kernel_get_fw_version() >> 24) != 0x14 ||
+        poords4_probe_only)
+        return result;
+
+    unsigned entries = 0;
+    unsigned changed = 0;
+    int widened = poords4_widen_max_protection(
+        pid, address, length, current, wanted, &entries, &changed);
+    ++g_protection_retry.refused;
+    g_protection_retry.entries += entries;
+    /* Count every write that was issued, even if the walk then failed. */
+    g_protection_retry.widened += changed;
+    if (widened <= 0)
+        return result;
+    result = poords4_remote_syscall(pid, SYS_mprotect, arguments);
+    if (result == 0)
+        ++g_protection_retry.recovered;
+    return result;
+}
+
 static int
 poords4_remote_map(pid_t pid, size_t length, intptr_t *out_address)
 {
@@ -142,6 +192,8 @@ poords4_remote_cow_write(pid_t pid, intptr_t address,
 {
     if (pid <= 0 || address <= 0 || !bytes || length == 0 || length > 256u)
         return -1;
+    if (wireless_ds4_game_bridge_image_state(pid) != 0)
+        return -1;
     for (unsigned index = 0; index < 9u; ++index)
         stages[index] = -1;
 
@@ -151,11 +203,9 @@ poords4_remote_cow_write(pid_t pid, intptr_t address,
 
     uint64_t target_page = (uint64_t)address &
         ~(POORDS4_TARGET_PAGE_SIZE - 1u);
-    uint64_t writable_args[6] = {
-        target_page, POORDS4_TARGET_PAGE_SIZE,
-        PROT_READ | PROT_WRITE, 0, 0, 0};
-    stages[4] = poords4_remote_syscall(
-        pid, SYS_mprotect, writable_args);
+    stages[4] = poords4_remote_mprotect(
+        pid, (intptr_t)target_page, (size_t)POORDS4_TARGET_PAGE_SIZE,
+        final_protection, PROT_READ | PROT_WRITE);
     if (stages[4] != 0)
         goto done;
 
@@ -165,7 +215,7 @@ poords4_remote_cow_write(pid_t pid, intptr_t address,
         result = 0;
 
 done:
-    if (stages[4] == 0) {
+    if (stages[4] == 0 && wireless_ds4_game_bridge_image_state(pid) == 0) {
         uint64_t restore_args[6] = {
             target_page, POORDS4_TARGET_PAGE_SIZE,
             (uint64_t)(uint32_t)final_protection, 0, 0, 0};
@@ -5486,11 +5536,11 @@ wireless_ds4_game_bridge_run_passive(
         }
     }
 
-    uint64_t code_protection_args[6] = {
-        (uint64_t)code_address, (uint64_t)code_mapping_size,
-        PROT_READ | PROT_EXEC, 0, 0, 0};
-    if (poords4_remote_syscall(
-            target, SYS_mprotect, code_protection_args) != 0) {
+    g_protection_retry = (PoorDS4ProtectionRetry){0};
+    int64_t code_protection_result = poords4_remote_mprotect(
+        target, code_address, code_mapping_size,
+        PROT_READ | PROT_WRITE, PROT_READ | PROT_EXEC);
+    if (code_protection_result != 0) {
         report_printf(report_fd, "error=code_mprotect_rx\n");
         goto done;
     }
@@ -7305,8 +7355,10 @@ pb_hooks_install_locked(int want_input, int want_vibe, int want_audio, pid_t *ou
         }
         gw_for_kind[k_pb_hooks[i].kind] = gw;
     }
-    uint64_t prot_args[6] = { (uint64_t)code, (uint64_t)code_map, PROT_READ | PROT_EXEC, 0, 0, 0 };
-    if (poords4_remote_syscall(target, SYS_mprotect, prot_args) != 0) { snprintf(why, why_n, "mprotect failed"); goto unused_map; }
+    g_protection_retry = (PoorDS4ProtectionRetry){0};
+    int64_t prot_result = poords4_remote_mprotect(
+        target, code, code_map, PROT_READ | PROT_WRITE, PROT_READ | PROT_EXEC);
+    if (prot_result != 0) { snprintf(why, why_n, "mprotect failed"); goto unused_map; }
 
     static PbArgs a; memset(&a, 0, sizeof(a));   /* ~33 KB: static, installs are serialized */
     a.magic = PB_MAGIC; a.version = PB_LAYOUT_VERSION;

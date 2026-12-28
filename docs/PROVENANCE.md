@@ -1,5 +1,9 @@
 # Third-party code and asset provenance
 
+## 2026-12-28 — PoorDS4 14.x permission recovery
+
+Imported `payload/bridge/protection_limit.h` and `payload/bridge/game_process_watch.h` from PoorDS4 v0.3.1-beta.6, tag `fe635a3d7221f81013133e954583d6fc98603221`, protection-fix commit `9ed664edab03a2229f2582a7dcf62a4f43811c27` (GPL-3.0-or-later, copyright ItsBlurf and contributors). `payload/bridge/wireless_ds4.c` was adapted to call the max-protection widening at the remote mprotect sites used by the game bridge and game-hook installer, to skip widening in the read-only bridge probe, and to use the imported process watch for image-state checks. The upstream credits are retained in `payload/bridge/NOTICE.md`: mja00 for the kstuff-ng `max_protection` approach, Fenix46 for later 14.x, and 311budz for the PoorDS4 14.42 confirmation. The upstream model test was not imported; the target build and a physical console retest are the initial evidence.
+
 ## 2026-12-27 — F208–F217 comparison
 
 [Reviewed revisions, file paths and line ranges](development/RELEASE_AUDIT_1.6.12.md#сравнение-с-другими-проектами-на-github). PuckbridgePS5 keeps title tracking separate from Default setup. LibrePadPS5 guards pending operations. SWR discards superseded reads and React avoids unnecessary number input changes. We implemented these ideas in the existing watcher, HTTP dispatcher and editor. The listener preference, file identity check and pause check are project-specific. No third-party code or assets imported.

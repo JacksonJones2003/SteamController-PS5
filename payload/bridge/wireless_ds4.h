@@ -7,6 +7,9 @@
 
 #define POORDS4_MAX_USER_CANDIDATES 6u
 
+/* Kernel process notifications distinguish an image change from a live PID. */
+int wireless_ds4_game_bridge_image_state(pid_t game_pid);
+
 typedef struct {
     int32_t user_id;
     int32_t pad_index;
