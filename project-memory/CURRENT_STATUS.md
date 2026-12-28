@@ -1,5 +1,7 @@
 # Current — published v1.7.0-experimental (2026-12-27)
 
+> **Fork branch `fw-14.42` (2026-12-28):** separate firmware-14.42 build using SDK `dfcd88c`. Source-only fork; upstream v1.7.0, its release freeze and official hardware rows are unchanged. See [Fork 14.42](../docs/FORK_14.42.md) and [fork evidence](FORK_14.42.md).
+
 **Release freeze requested by the owner on 2026-12-27.** Keep `dev/v1.7.0-experimental` and its published ELF unchanged until real PS5 testing. Hold further payload changes and releases. Dependabot checks GitHub Actions monthly. When the owner authorizes testing, verify the [published checksum](https://github.com/MNeroba/SteamController-PS5/releases/download/dev/v1.7.0-experimental/SteamController-PS5-v1.7.0-experimental.elf.sha256) and start with [H-01](../docs/TEST_PLAN.md#hardware-test-ids).
 
 GitHub published [v1.7.0-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.7.0-experimental) at 2026-12-27T14:20:04Z from `7678bce27aff2a5578363fabeff05e49284c1631` through [DEV workflow 52121397801](https://github.com/MNeroba/SteamController-PS5/actions/runs/52121397801). The tag resolves to that commit. All seven downloads match their GitHub digests. The single ELF is 2,375,064 bytes with SHA-256 `61135711603ed1d1c70d7112dd5e5ac5fcb875062c82b7ef797c29e78141ea46`. The checksum file, Payload Manager metadata, embedded version and source SHA match.

@@ -1814,3 +1814,13 @@ Kept the weekly GitHub Actions maintenance schedule. [Five prior updates](../doc
 ## 2026-12-27 UTC — monthly Dependabot checks and release freeze
 
 The owner retained Dependabot and changed the GitHub Actions version check from weekly to monthly. The release candidate stays at v1.7.0-experimental until real PS5 testing. No new release or hardware session was requested.
+
+## 2026-12-28 UTC — firmware 14.42 fork (fw-14.42)
+
+- Fork: `JacksonJones2003/SteamController-PS5`, branch `fw-14.42`, based on upstream `daea76a3436203f90ba270b704f0d1fd081f454d`.
+- Built upstream v1.7.0 with PS5 Payload SDK commit `dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0`; no payload runtime source change. `payload/version.h` reports SDK `dfcd88c`; internal version remains `v1.7.0-experimental`.
+- Host: `make -C tests test` exit 0. Artifact: `dist/SteamController-PS5-fw1442.elf`, 2,375,864 bytes, SHA-256 `eac453250effca7de4a5c71cdbe6c845de3c80f58e648826249922d21cd23c5c`, embedded source `35bdd0db7927e1f34201f4851e2e01965fd5e0f4`.
+- Console: PS5 Slim CFI-2015 B01X, firmware 14.42, Payload Manager 0.6.6, Steam Controller 2026 via Valve Puck `28DE:1304`. The final payload started, detected the Puck, mapped interfaces 2–5 and injected the virtual pad. Log: VDA pending `0x803b0006`, one virtual event, repeated virtual-device inserts `0x00000000`, button activity observed, running title `PPSA21564` (ASTRO BOT) with Default profile. The earlier test build shut down with "all owned devices removed and workers joined".
+- Not run: gameplay/assignment acceptance, native DualSense coexistence, haptics, motion/touch, sanitizers, Chromium/WebKit, phone access, 13.60, optional hooks/handoff/bridge/direct HID. Automatic Media tile registration reports `TitleDir unavailable` on 14.42; the WebUI global fallback requires separate confirmation. Official H rows remain NOT_RUN.
+- Payload Manager autoload is now `repo/pkg-manager@e8cce5d1,local/steamcontroller-ps5-fw1442`; the upstream `local/steamcontroller` remains installed. Temporary test/helper payloads and the BFpilot tile were removed.
+- Next: test controller input in ASTRO BOT; press Steam/PS if the console picker is needed; use `http://127.0.0.1:8090/` for settings and the tile fallback. See [FORK_14.42](FORK_14.42.md) and [the fork guide](../docs/FORK_14.42.md).

@@ -83,6 +83,15 @@ This is experimental software. Keep the native DualSense available, support one
 Steam Controller session, and do not repeatedly relaunch the payload while
 virtual-device ownership or cleanup is unresolved.
 
+## Build receipt
+
+- Artifact: 2,375,864 bytes, SHA-256 `eac453250effca7de4a5c71cdbe6c845de3c80f58e648826249922d21cd23c5c`
+- Source commit embedded in the ELF: `35bdd0db7927e1f34201f4851e2e01965fd5e0f4`
+- SDK commit: `dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0`
+- Host tests: `make -C tests test`, exit 0
+- Console test: PS5 Slim CFI-2015 B01X, firmware 14.42, Payload Manager 0.6.6; final ELF loaded as `local/steamcontroller-ps5-fw1442` and serving while ASTRO BOT (`PPSA21564`) was running.
+- Documentation and memory commits after the embedded source commit do not change runtime code.
+
 ## References
 
 - [PS5 Payload SDK commit that adds 14.42 support](https://github.com/ps5-payload-dev/sdk/commit/dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0)
