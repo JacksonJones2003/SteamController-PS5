@@ -70,12 +70,21 @@ rumble/haptics, motion, touch or cleanup. Those checks remain to be performed.
   The global fallback is known to work for a Media tile on this firmware
   (BFpilot, built with a newer SDK, used it), but it was not confirmed for the
   SteamController tile in this test.
-- **Optional features:** game hooks, DualSense hand-off, bridge probing and
-  direct HID remain off by default. They target the 13.60 source and were not
-  verified on 14.42. Leave them off.
+- **PS5-native haptics / game hooks — blocked on 14.42 (tested 2026-12-28):**
+  the read-only game-bridge check on Minecraft reached
+  `firmware_gate=structural-runtime` with `structural_abi=1` and all wrapper
+  shape/target checks passing, but enabling game hooks failed before patching
+  with `-6 (kstuff remote calls unavailable)`. The currently installed 14.42
+  environment does not expose the kstuff remote-call primitive used by the
+  PoorDS4 bridge. Classic PS4-style rumble and the local Vibration test use
+  separate paths. A 14.42-compatible kstuff layer is required for game hooks;
+  no payload setting can supply it.
+- **Optional features:** DualSense hand-off, bridge probing and direct HID
+  remain off by default. They target the 13.60 source and were not verified on
+  14.42. Leave them off apart from the read-only bridge check.
 - **Unverified:** input in a named game, account/user assignment, native
-  DualSense coexistence, motion/touch, rumble/haptics, phone access, cleanup,
-  disconnect/reconnect and 13.60 behavior.
+  DualSense coexistence, motion/touch, full gameplay haptics, phone access,
+  cleanup, disconnect/reconnect and 13.60 behavior.
 
 ## Safety
 

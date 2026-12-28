@@ -1824,3 +1824,10 @@ The owner retained Dependabot and changed the GitHub Actions version check from 
 - Not run: gameplay/assignment acceptance, native DualSense coexistence, haptics, motion/touch, sanitizers, Chromium/WebKit, phone access, 13.60, optional hooks/handoff/bridge/direct HID. Automatic Media tile registration reports `TitleDir unavailable` on 14.42; the WebUI global fallback requires separate confirmation. Official H rows remain NOT_RUN.
 - Payload Manager autoload is now `repo/pkg-manager@e8cce5d1,local/steamcontroller-ps5-fw1442`; the upstream `local/steamcontroller` remains installed. Temporary test/helper payloads and the BFpilot tile were removed.
 - Next: test controller input in ASTRO BOT; press Steam/PS if the console picker is needed; use `http://127.0.0.1:8090/` for settings and the tile fallback. See [FORK_14.42](FORK_14.42.md) and [the fork guide](../docs/FORK_14.42.md).
+
+## 2026-12-28 UTC — 14.42 bridge check, haptics blocker, and touchpad profile
+
+- The user authorized enabling the read-only game-bridge check, game hooks, vibration and audio haptics on the 14.42 fork.
+- Read-only game-bridge check on Minecraft: structural ABI passed (`firmware_gate=structural-runtime`, `structural_abi=1`); result -4 waiting for a game pad handle; `probe_kekcall=-1`. Enabling game hooks returned `-6 (kstuff remote calls unavailable)` repeatedly; no hook was installed. The current 14.42 environment does not expose the kstuff remote-call primitive, so PS5-native haptics remain blocked. The policy currently has hooks=1, bridge=0. See [FORK_14.42](FORK_14.42.md).
+- On request, changed the on-console Default profile: `LPAD=DPAD`, `RPAD=DPAD`, `LPAD_CLICK=CROSS`, `RPAD_CLICK=CROSS`. The payload was restarted and logged `Default profile active`. The previous profile content is saved at `/tmp/default-profile-before-touchpads.ini`. This is a user-profile setting.
+- Temporary BFpilot helper, worker, data and Media tile were removed again; autoload remains `repo/pkg-manager@e8cce5d1,local/steamcontroller-ps5-fw1442`.
