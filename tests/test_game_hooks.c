@@ -32,7 +32,28 @@ void sc2_select_status(char *title, char *active, char *override_id) {
 }
 
 static _Atomic int mock_left, mock_read_failure, mock_sequence, mock_large;
+static _Atomic int mock_haptic_port, mock_pcm_data, mock_pcm_writes;
 void sc2_haptic_game_rumble(uint16_t left, uint16_t right) { atomic_store(&mock_left,left); (void)right; }
+int sc2_haptic_pcm_write(const uint8_t *left, const uint8_t *right, size_t frames) {
+    (void)left; (void)right; (void)frames;
+    atomic_fetch_add(&mock_pcm_writes, 1);
+    return 0;
+}
+int pb_hooks_read_audio(pid_t pid, intptr_t args, unsigned slot,
+                        void *buf, size_t capacity, size_t *out_len) {
+    (void)pid; (void)args; (void)slot;
+    if (out_len) *out_len = 0;
+    if (!atomic_load(&mock_pcm_data)) return 0;
+    size_t bytes = capacity < 48 ? capacity : 48;
+    bytes -= bytes % 4;
+    for (size_t f = 0; f < bytes / 4; f++) {
+        int16_t sample = 1000;
+        memcpy((uint8_t *)buf + f * 4, &sample, 2);
+        memcpy((uint8_t *)buf + f * 4 + 2, &sample, 2);
+    }
+    if (out_len) *out_len = bytes;
+    return 0;
+}
 void sc2_trigfx_clear(void) {}
 void sc2_trigfx_enable(int on) { (void)on; }
 void sc2_trigfx_set(int trigger, const uint8_t cmd[56]) { (void)trigger; (void)cmd; }
@@ -60,6 +81,17 @@ int pb_hooks_read(pid_t pid, intptr_t args, PbStatus *status) {
     memset(status, 0, sizeof(*status));
     status->vseq = atomic_load(&mock_sequence);
     status->vlarge = atomic_load(&mock_large);
+    if (atomic_load(&mock_haptic_port)) {
+        status->n_hap = 1;
+        status->port_count = 1;
+        status->ports[0].kind = 1;
+        status->ports[0].api = 1;
+        status->ports[0].fmt = 0;
+        status->ports[0].ch = 2;
+        status->ports[0].pcm = 0;
+        status->ports[0].len = 256;
+        status->ports[0].rate = 48000;
+    }
     return 0;
 }
 
@@ -290,6 +322,22 @@ int main(void) {
             atomic_load(&mock_left)!=level*256);i++)pause_ms(10);
         assert(game_hooks_feedback().source==FEEDBACK_GAME && atomic_load(&mock_left)==level*256);
     }
+
+    /* A haptic port with raw audio must reach the SC2 PCM writer. */
+    atomic_store(&mock_haptic_port, 1);
+    atomic_store(&mock_pcm_data, 1);
+    atomic_store(&mock_pcm_writes, 0);
+    if (game_hooks_set_audio(1) != 0) return 1;
+    for (int i = 0; i < 100 && !atomic_load(&mock_pcm_writes); i++) pause_ms(10);
+    if (!atomic_load(&mock_pcm_writes)) {
+        fprintf(stderr, "FAIL raw haptic port did not reach sc2_haptic_pcm_write\n");
+        game_hooks_test_stop();
+        return 1;
+    }
+    atomic_fetch_add(&checks, 1);
+    atomic_store(&mock_pcm_data, 0);
+    atomic_store(&mock_haptic_port, 0);
+    if (game_hooks_set_audio(0) != 0) return 1;
 
     /* A permanent target write failure must not make payload shutdown hang. */
     atomic_store_explicit(&mock_remove_calls, 0, memory_order_relaxed);

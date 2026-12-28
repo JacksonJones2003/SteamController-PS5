@@ -639,3 +639,20 @@ Keep the submitted profile snapshot until resolved. Reconcile only the matching 
 Preserve a zero across producer updates until the reader can compare confirmed routes. A replacement on the same route can proceed. Give a finite notification up to 200 ms to start and count its duration once from first dispatch. Reject stale or superseded effects and continue bounded stop work. Never extend a game level to compensate for a delay.
 
 Invalidate rejoin reads when writes begin. Match newly created copies by revision and content before switching. Reconcile unresolved writes before Save, leaving via Save or renaming. Preserve a phone draft for export on deletion. Confirm selection using post-write status and refresh unknown IDs at most once per 30 s. Recalculate the requested section on width changes, respecting manual scrolling. [Verification](TEST_LOG.md#fix-187-196).
+
+## ADR-081 — raw PS5 haptic audio to SC2 grip PCM (2026-12-28)
+
+The PS5 voice-coil waveform should reach the Steam Controller 2026 grips as
+waveform, not as an 8 ms peak level. Capture the full haptic port blocks in
+per-port raw rings in the game-hook shared page (`PB_LAYOUT_VERSION 7`);
+resample native 48 kHz s16/float stereo in the payload to 4 kHz G.711 µ-law;
+stream with SC2 reports `0x86`/`0x88` (mode 9, 31 samples per side, 7.75 ms
+pacing). Use µ-law 4 kHz because the Valve Puck cannot sustain 16-bit 8 kHz;
+8 kHz µ-law remains a later wired-only option. Never send `0x86` as a HID
+feature report (factory reset); use output-only transport. Keep the current
+peak/level and classic paths as fallback while raw PCM is unavailable, and
+clear PCM on session release/claim. This is a user-space haptics change; it
+does not alter kernel code or the kstuff requirement. The 8 kHz source limit
+of the SC2 grips and the absence of adaptive-trigger resistance remain
+hardware limits. Verification starts with `test_sc2_pcm` and the game-hook
+stubs; target build and Astro Bot hardware follow. [Protocol references](../docs/PROVENANCE.md).

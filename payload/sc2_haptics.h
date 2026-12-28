@@ -1,4 +1,5 @@
 #pragma once
+#include <stddef.h>
 #include <stdint.h>
 #include <dev/usb/usb.h>
 #include <dev/usb/usb_ioctl.h>
@@ -19,6 +20,23 @@ int sc2_haptic_rumble_for(uint16_t left, uint16_t right, int ms);
 void sc2_haptic_game_rumble(uint16_t left, uint16_t right);
 /* Explicit 0,0 stops all rumble, including pending notifications. */
 void sc2_haptic_rumble_set(uint16_t left, uint16_t right);
+
+/* Steam Controller 2026 grip PCM output (0x88 stereo u-law, 4 kHz, fixed
+ * mode 9 for Puck and wired initially). Caller supplies ready 4 kHz u-law
+ * frames already split per channel; no
+ * resampling or u-law encoding is done here. sc2_haptic_service() drains the
+ * queue in 31-frame (7.75 ms) reports and runs the 0x86 off -> 10 ms -> on
+ * start sequence. 0x86/0x88 are sent only as OUTPUT reports (interrupt OUT or
+ * control SET_REPORT type 2), never as HID feature reports (0x86 via feature
+ * is the controller factory reset). While PCM is active, 0x80/0x81 output is
+ * suppressed; after 40 ms without queued frames the service sends 0x86 off
+ * and resumes legacy haptics.
+ * Returns 0 when every frame was queued, -1 when there is no session owner,
+ * the arguments are invalid, the queue cannot hold the whole block, or the
+ * session is paused. Blocks up to SC2_PCM_QUEUE_FRAMES are accepted. */
+#define SC2_PCM_QUEUE_FRAMES (32u * 31u)
+int sc2_haptic_pcm_write(const uint8_t *left_ulaw, const uint8_t *right_ulaw,
+                         size_t frames);
 
 /* Only one Steam Controller 2026 reader may own haptic output at a time.
  * The reader claims its generation-tagged slot token only after a validated
@@ -57,6 +75,13 @@ typedef struct {
     int method, result, restart;
     uint64_t motor_version;
     int motor, stopping, stop_required, pulse_turn;
+    /* PCM (0x86/0x88) config/pacing state. Zero is idle; sc2_haptic_service()
+     * owns these fields and retains them across calls for one USB reader. */
+    uint8_t pcm_state, pcm_pending, pcm_idle, pcm_attempts, pcm_retry_op;
+    int pcm_result;
+    int64_t pcm_deadline_us, pcm_off_at_us, pcm_next_us;
+    int64_t pcm_idle_at_us, pcm_retry_at_us;
+    uint64_t pcm_epoch;
 } sc2_haptic_io_t;
 
 void sc2_haptic_service(sc2_haptic_io_t *io, slot_registry_token_t owner,

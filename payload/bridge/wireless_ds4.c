@@ -6798,9 +6798,11 @@ game_cache_find_table(
 
 #define PB_MAGIC       0x42505550u   /* "PUPB" */
 #define PB_MAX_HOOKS   16u
-#define PB_LAYOUT_VERSION 6u         /* bump whenever PbArgs OR the stub code changes */
+#define PB_LAYOUT_VERSION 7u         /* bump whenever PbArgs OR the stub code changes */
 #define PB_MAX_PORTS   24u
 #define PB_ZERO_BYTES  32768u
+#define PB_PCM_RING_BYTES 16384u
+#define PB_PCM_MAX_FRAMES 256u
 #define PB_AUDIO_STALE_CALLS 120u
 _Static_assert(GB_KINDS <= 16u, "PbArgs.orig too small");
 #define PB_PAD_SIZE    120u
@@ -6848,10 +6850,16 @@ typedef struct {
     volatile uint8_t  hap_l, hap_r, spk_level, r2;
     volatile uint32_t a_ports;
     volatile uint64_t a_calls, a_muted;
+    /* Raw haptic audio capture. Writers advance pcm_w, the payload reader
+     * advances pcm_r; both count bytes modulo 2^32. Ring data follows zero. */
+    volatile uint32_t pcm_w[2], pcm_r[2], pcm_dropped[2];
     struct {
         uint64_t handle;
         uint8_t  kind, fmt, ch, api;  /* kind 1 = haptics, 2 = pad speaker; fmt 0 s16, 1 float; api 1/2 */
+        uint8_t  pcm;                 /* haptic slot 0/1; 0xff = not captured */
+        uint8_t  pad[3];
         uint32_t len;
+        uint32_t rate;
     } port[PB_MAX_PORTS];
     /* restore info */
     uint32_t hook_count, r1;
@@ -6860,6 +6868,7 @@ typedef struct {
     uint64_t hook_gateway[PB_MAX_HOOKS];
     uint32_t hook_prot[PB_MAX_HOOKS];
     uint8_t  zero[PB_ZERO_BYTES];     /* silence handed to Sony instead of the game's buffer */
+    uint8_t  pcm_ring[2][PB_PCM_RING_BYTES];
 } PbArgs;
 
 extern void pb_stub_end(void);
@@ -7032,12 +7041,20 @@ pb_port_find(PbArgs *a, uint64_t handle)
 }
 
 static __attribute__((always_inline)) inline void
-pb_port_add(PbArgs *a, uint64_t handle, uint8_t kind, uint8_t fmt, uint8_t ch, uint8_t api, uint32_t len)
+pb_port_add(PbArgs *a, uint64_t handle, uint8_t kind, uint8_t fmt, uint8_t ch, uint8_t api,
+            uint32_t len, uint32_t rate)
 {
     uint32_t i = __atomic_fetch_add(&a->a_ports, 1u, __ATOMIC_RELAXED);
     if (i >= PB_MAX_PORTS) return;
+    uint8_t pcm = 0xff;
+    if (kind == 1) {
+        uint32_t n = 0;
+        for (uint32_t j = 0; j < i; j++) if (a->port[j].kind == 1) n++;
+        if (n < PB_PCM_PORTS) pcm = (uint8_t)n;
+    }
     a->port[i].handle = handle; a->port[i].fmt = fmt; a->port[i].ch = ch ? ch : 1;
-    a->port[i].api = api; a->port[i].len = len;
+    a->port[i].api = api; a->port[i].len = len; a->port[i].rate = rate;
+    a->port[i].pcm = pcm;
     __atomic_store_n(&a->port[i].kind, kind, __ATOMIC_RELEASE);
 }
 
@@ -7076,6 +7093,31 @@ pb_peak(PbArgs *a, int pi, const uint8_t *buf)
     if (a->port[pi].kind == 1) {
         a->hap_l = (uint8_t)pl; a->hap_r = (uint8_t)pr;
         __atomic_add_fetch(&a->aseq, 1u, __ATOMIC_RELEASE);
+        /* Preserve the whole haptic block, not just its first-128-frame peak.
+         * The payload resamples this native stream to the SC2 4 kHz µ-law
+         * grip path; the peak above remains the intensity fallback. */
+        uint8_t slot = a->port[pi].pcm;
+        if (slot < PB_PCM_PORTS) {
+            uint32_t full = a->port[pi].len ? a->port[pi].len : PB_PCM_MAX_FRAMES;
+            if (full > PB_PCM_MAX_FRAMES) full = PB_PCM_MAX_FRAMES;
+            uint32_t bpf = ch * (fmt ? 4u : 2u);
+            uint32_t bytes = full * bpf;
+            if (bytes && bytes <= PB_PCM_RING_BYTES) {
+                uint32_t w = __atomic_load_n(&a->pcm_w[slot], __ATOMIC_RELAXED);
+                uint32_t r = __atomic_load_n(&a->pcm_r[slot], __ATOMIC_ACQUIRE);
+                if (w - r + bytes <= PB_PCM_RING_BYTES) {
+                    uint32_t off = w % PB_PCM_RING_BYTES;
+                    uint32_t first = PB_PCM_RING_BYTES - off;
+                    if (first > bytes) first = bytes;
+                    __builtin_memcpy(a->pcm_ring[slot] + off, buf, first);
+                    if (first < bytes)
+                        __builtin_memcpy(a->pcm_ring[slot], buf + first, bytes - first);
+                    __atomic_store_n(&a->pcm_w[slot], w + bytes, __ATOMIC_RELEASE);
+                } else {
+                    __atomic_add_fetch(&a->pcm_dropped[slot], 1u, __ATOMIC_RELAXED);
+                }
+            }
+        }
     } else {
         a->spk_level = (uint8_t)(pl > pr ? pl : pr);
     }
@@ -7093,7 +7135,7 @@ int32_t pb_audio_open_stub(int32_t user, int32_t type, int32_t index, uint32_t l
         uint32_t f = param & 0xffu;                          /* 0/1/2/6 s16, 3/4/5/7 float */
         uint8_t fl = (f == 3 || f == 4 || f == 5 || f == 7);
         uint8_t ch = (f == 0 || f == 3) ? 1 : (f == 1 || f == 4) ? 2 : 8;
-        pb_port_add(a, (uint64_t)(uint32_t)h, type == 10 ? 1 : 2, fl, ch, 1, len);
+        pb_port_add(a, (uint64_t)(uint32_t)h, type == 10 ? 1 : 2, fl, ch, 1, len, freq);
     }
     return h;
 }
@@ -7157,7 +7199,8 @@ int32_t pb_audio2_create_stub(uint64_t ctx, const uint8_t *params, uint64_t *por
         uint8_t t = (uint8_t)(pt & 0xffu);
         if ((pt & 0xff00u) == 0 && (t == 6 || t == 3)) {
             uint8_t ch = (uint8_t)((df >> 8) & 0xffu);
-            pb_port_add(a, *port, t == 6 ? 1 : 2, (df & 0x7fu) == 0 ? 1 : 0, ch ? ch : 2, 2, 0);
+            pb_port_add(a, *port, t == 6 ? 1 : 2, (df & 0x7fu) == 0 ? 1 : 0,
+                        ch ? ch : 2, 2, 256, 48000);
         }
     }
     return r;
@@ -7468,9 +7511,21 @@ pb_hooks_read_locked(pid_t pid, intptr_t args_addr, PbStatus *st)
     st->aseq = a.aseq; st->hap_l = a.hap_l; st->hap_r = a.hap_r; st->spk = a.spk_level;
     st->a_calls = a.a_calls; st->a_muted = a.a_muted;
     st->n_hap = st->n_spk = 0;
+    st->port_count = a.a_ports < PB_STATUS_PORTS ? a.a_ports : PB_STATUS_PORTS;
     for (uint32_t i = 0; i < a.a_ports && i < PB_MAX_PORTS; i++) {
         if (a.port[i].kind == 1) st->n_hap++;
         else if (a.port[i].kind == 2) st->n_spk++;
+        if (i < PB_STATUS_PORTS) {
+            st->ports[i].handle = a.port[i].handle;
+            st->ports[i].kind = a.port[i].kind; st->ports[i].api = a.port[i].api;
+            st->ports[i].fmt = a.port[i].fmt; st->ports[i].ch = a.port[i].ch;
+            st->ports[i].pcm = a.port[i].pcm;
+            st->ports[i].len = a.port[i].len; st->ports[i].rate = a.port[i].rate;
+        }
+    }
+    for (unsigned i = 0; i < PB_PCM_PORTS; i++) {
+        st->pcm_w[i] = a.pcm_w[i]; st->pcm_r[i] = a.pcm_r[i];
+        st->pcm_dropped[i] = a.pcm_dropped[i];
     }
     return 0;
 #endif
@@ -7548,6 +7603,54 @@ int pb_hooks_read(pid_t pid, intptr_t args_addr, PbStatus *st)
     int r = pb_hooks_read_locked(pid, args_addr, st);
     pthread_mutex_unlock(&g_pb_bridge_lock);
     return r;
+}
+
+int pb_hooks_read_audio(pid_t pid, intptr_t args_addr, unsigned slot,
+                        void *buf, size_t capacity, size_t *out_len)
+{
+#if !defined(__PROSPERO__)
+    (void)pid; (void)args_addr; (void)slot; (void)buf; (void)capacity; (void)out_len; return -1;
+#else
+    if (!out_len) return -1;
+    *out_len = 0;
+    if (slot >= PB_PCM_PORTS || !buf || capacity == 0) return -1;
+    if (capacity > PB_PCM_RING_BYTES) capacity = PB_PCM_RING_BYTES;
+    pthread_mutex_lock(&g_pb_bridge_lock);
+    uint32_t w = 0, r = 0;
+    int ok = game_bridge_process_read(
+                 pid, args_addr + (intptr_t)offsetof(PbArgs, pcm_w) +
+                          (intptr_t)slot * (intptr_t)sizeof(uint32_t),
+                 &w, sizeof(w)) == 0 &&
+             game_bridge_process_read(
+                 pid, args_addr + (intptr_t)offsetof(PbArgs, pcm_r) +
+                          (intptr_t)slot * (intptr_t)sizeof(uint32_t),
+                 &r, sizeof(r)) == 0;
+    if (!ok) { pthread_mutex_unlock(&g_pb_bridge_lock); return -1; }
+    uint32_t available = w - r;
+    if (available > PB_PCM_RING_BYTES) available = PB_PCM_RING_BYTES;
+    size_t want = capacity < available ? capacity : available;
+    if (want) {
+        uint32_t off = r % PB_PCM_RING_BYTES;
+        uint32_t first = PB_PCM_RING_BYTES - off;
+        if (first > want) first = (uint32_t)want;
+        intptr_t base = args_addr + (intptr_t)offsetof(PbArgs, pcm_ring) +
+                        (intptr_t)slot * (intptr_t)PB_PCM_RING_BYTES;
+        ok = game_bridge_process_read(pid, base + (intptr_t)off, buf, first) == 0;
+        if (ok && first < want)
+            ok = game_bridge_process_read(pid, base, (uint8_t *)buf + first,
+                                          want - first) == 0;
+        if (!ok) { pthread_mutex_unlock(&g_pb_bridge_lock); return -1; }
+        r += (uint32_t)want;
+        ok = game_bridge_process_write(
+                 pid, args_addr + (intptr_t)offsetof(PbArgs, pcm_r) +
+                          (intptr_t)slot * (intptr_t)sizeof(uint32_t),
+                 &r, sizeof(r)) == 0;
+        if (!ok) { pthread_mutex_unlock(&g_pb_bridge_lock); return -1; }
+        *out_len = want;
+    }
+    pthread_mutex_unlock(&g_pb_bridge_lock);
+    return 0;
+#endif
 }
 int pb_hooks_set_silence(pid_t pid, intptr_t args_addr, int on)
 {

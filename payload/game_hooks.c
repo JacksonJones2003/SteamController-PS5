@@ -11,6 +11,7 @@
 #include "game_hooks.h"
 #include "bridge/wireless_ds4.h"
 #include "sc2_profile.h"
+#include "sc2_pcm.h"
 #include "sc2_haptics.h"
 #include "sc2_status.h"
 #include "sc2_gyro.h"
@@ -241,6 +242,14 @@ static void *hooks_thread(void *arg) {
     uint32_t last_vseq = 0, last_pad_seq = 0, last_native_act = 0, last_aseq = 0, last_tseq = 0;
     int64_t last_hap_ms = 0;
     int last_in = -1, last_vib = -1, rollback_pending = 0;
+    sc2_pcm_t pcm_ports[PB_PCM_PORTS];
+    uint32_t pcm_sig[PB_PCM_PORTS] = {0};
+    int pcm_ready[PB_PCM_PORTS] = {0};
+    uint8_t pcm_raw[16384];
+    uint8_t pcm_l[512], pcm_r[512];
+    int64_t last_pcm_ms = 0;
+    int pcm_streaming = 0, pcm_logged = 0;
+    uint32_t audio_sig = 0;
 
     for (;;) {
         if (runtime_is_stopping() ||
@@ -264,6 +273,8 @@ static void *hooks_thread(void *arg) {
             last_in = want_in; last_vib = want_vib;
             title_since = strcmp(t, g.title) ? now : title_since;
             tries = 0; next_try = 0; last_vseq = 0; last_tseq = 0; recover_motor = 0;
+            last_pcm_ms = 0; pcm_streaming = 0; pcm_logged = 0; audio_sig = 0;
+            memset(pcm_ready, 0, sizeof(pcm_ready)); memset(pcm_sig, 0, sizeof(pcm_sig));
             sc2_trigfx_clear(); sc2_trigfx_enable(0);
             pthread_mutex_lock(&g_lock);
             snprintf(g.title, sizeof(g.title), "%s", t);
@@ -325,6 +336,8 @@ static void *hooks_thread(void *arg) {
             rumbling = 0; last_hap_ms = 0;
             active_set(0); g.pid = -1; g.args = 0; title_since = now; tries = 0;
             last_vseq = 0; recover_motor = 0;
+            last_pcm_ms = 0; pcm_streaming = 0; pcm_logged = 0; audio_sig = 0;
+            memset(pcm_ready, 0, sizeof(pcm_ready)); memset(pcm_sig, 0, sizeof(pcm_sig));
             last_tseq = 0; sc2_trigfx_clear(); sc2_trigfx_enable(0);
             set_state(1, "game restarted, hooking again");
             continue;
@@ -359,6 +372,79 @@ static void *hooks_thread(void *arg) {
         if (have_st) last_native_act = st.native_act;
         int sc2_active = conn && (want_in ? (owner == 1) : 1);
 
+        /* Log the game's PS5 audio-port geometry once per change. PPSA21564
+         * (Astro Bot) uses AudioOut2 type 0x6 stereo for the two voice-coil
+         * actuators; the old level path only sampled its first 128 frames. */
+        if (have_st) {
+            uint32_t sig = 2166136261u ^ st.port_count;
+            for (unsigned i = 0; i < st.port_count && i < PB_STATUS_PORTS; i++) {
+                const PbPortStatus *ps = &st.ports[i];
+                sig = (sig ^ ps->kind) * 16777619u; sig = (sig ^ ps->api) * 16777619u;
+                sig = (sig ^ ps->fmt) * 16777619u; sig = (sig ^ ps->ch) * 16777619u;
+                sig = (sig ^ ps->pcm) * 16777619u; sig = (sig ^ ps->len) * 16777619u;
+                sig = (sig ^ ps->rate) * 16777619u;
+            }
+            if (sig != audio_sig) {
+                audio_sig = sig;
+                LOG("game hooks: audio ports hap=%u spk=%u count=%u\n", st.n_hap, st.n_spk, st.port_count);
+                for (unsigned i = 0; i < st.port_count && i < PB_STATUS_PORTS; i++) {
+                    const PbPortStatus *ps = &st.ports[i];
+                    LOG("game hooks: audio port %u kind=%u api=%u fmt=%u ch=%u len=%u rate=%u pcm=%u\n",
+                        i, ps->kind, ps->api, ps->fmt, ps->ch, ps->len, ps->rate, ps->pcm);
+                }
+            }
+        }
+
+        /* Raw haptic path. Prefer a stereo haptic port; mono ports take the
+         * first available slot. The full block is captured by the game-side
+         * hook and converted to the SC2 4 kHz µ-law grip stream here. */
+        int pcm_fed = 0;
+        int hap_idx = -1;
+        if (have_st && settings.audio_on && sc2_active &&
+            sc2_status_haptics_available()) {
+            for (unsigned i = 0; i < st.port_count && i < PB_STATUS_PORTS; i++) {
+                const PbPortStatus *ps = &st.ports[i];
+                if (ps->kind != 1 || ps->pcm >= PB_PCM_PORTS || ps->ch == 0 ||
+                    ps->rate < SC2_PCM_OUTPUT_RATE) continue;
+                if (hap_idx < 0 || (ps->ch >= 2 && st.ports[hap_idx].ch < 2)) hap_idx = (int)i;
+            }
+        }
+        if (hap_idx >= 0) {
+            const PbPortStatus *ps = &st.ports[hap_idx];
+            unsigned slot = ps->pcm;
+            uint32_t cfg = ps->rate ^ ((uint32_t)ps->fmt << 24) ^
+                           ((uint32_t)ps->ch << 20) ^ ((uint32_t)ps->api << 16);
+            if (!pcm_ready[slot] || pcm_sig[slot] != cfg) {
+                if (sc2_pcm_configure(&pcm_ports[slot], ps->rate, ps->ch, ps->fmt) == 0) {
+                    pcm_ready[slot] = 1; pcm_sig[slot] = cfg;
+                } else {
+                    pcm_ready[slot] = 0;
+                }
+            }
+            if (pcm_ready[slot]) {
+                size_t fbytes = (size_t)ps->ch * (ps->fmt ? 4u : 2u);
+                size_t cap = sizeof(pcm_raw) - (sizeof(pcm_raw) % fbytes);
+                size_t got = 0;
+                if (pb_hooks_read_audio(g.pid, g.args, slot, pcm_raw, cap, &got) == 0 &&
+                    got >= fbytes) {
+                    int n = sc2_pcm_feed(&pcm_ports[slot], pcm_raw, got / fbytes,
+                                         pcm_l, pcm_r, sizeof(pcm_l));
+                    if (n > 0 && sc2_haptic_pcm_write(pcm_l, pcm_r, (size_t)n) == 0) {
+                        pcm_fed = 1;
+                        if (!pcm_logged) {
+                            LOG("game hooks: raw PCM haptics active (port %d slot %u %u Hz ch %u) → SC2 4 kHz µ-law\n",
+                                hap_idx, slot, (unsigned)ps->rate, (unsigned)ps->ch);
+                            pcm_logged = 1;
+                        }
+                    }
+                }
+            }
+        }
+        if (pcm_fed) last_pcm_ms = now;
+        pcm_streaming = last_pcm_ms && (now - last_pcm_ms < 40);
+        if (!settings.audio_on || !sc2_active) { last_pcm_ms = 0; pcm_streaming = 0; }
+        if (pcm_fed && rumbling) { game_rumble(0, 0); rumbling = 0; last_hap_ms = 0; }
+
         int feedback_ready = have_st && sc2_active && (want_vib || settings.audio_on);
         /* A temporary read error stops the motor but does not advance
          * vseq. Restore only from a new successful read for this owner.
@@ -387,7 +473,7 @@ static void *hooks_thread(void *arg) {
 
         /* audio haptics (PS5 games): actuator levels → Steam Controller rumble,
          * only while the Steam Controller is the active pad */
-        if (have_st && settings.audio_on && sc2_active && st.aseq != last_aseq) {
+        if (have_st && settings.audio_on && sc2_active && !pcm_streaming && st.aseq != last_aseq) {
             recover_motor = 0;
             last_aseq = st.aseq; last_hap_ms = now;
             if (sc2_status_haptics_available()) {
@@ -396,7 +482,8 @@ static void *hooks_thread(void *arg) {
                 game_rumble((uint16_t)(l << 8), (uint16_t)(r << 8));
                 rumbling = (l || r);
             }
-        } else if (rumbling && last_hap_ms && (!sc2_active || (settings.audio_on && now - last_hap_ms > 120))) {
+        } else if (!pcm_streaming && rumbling && last_hap_ms &&
+                   (!sc2_active || (settings.audio_on && now - last_hap_ms > 120))) {
             game_rumble(0, 0); rumbling = 0; last_hap_ms = 0;
         }
 
@@ -412,7 +499,8 @@ static void *hooks_thread(void *arg) {
 
         /* classic vibration (PS4 games): forward to SC2 while it is the active pad */
         if (have_st) {
-            if (want_vib && sc2_active && (st.vseq != last_vseq || recover_motor)) {
+            if (want_vib && sc2_active && !pcm_streaming &&
+                (st.vseq != last_vseq || recover_motor)) {
                 if (sc2_status_haptics_available()) {
                     if (!last_vseq) LOG("game hooks: first vibration from %s (handle 0x%08x)\n", cur, (uint32_t)st.vhandle);
                     last_vseq = st.vseq;

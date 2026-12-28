@@ -215,12 +215,23 @@ typedef struct {
     uint16_t tx[2], ty[2];
     uint8_t  tid[2];
 } PbPublishFrame;
+#define PB_PCM_PORTS 2u
+#define PB_STATUS_PORTS 4u
+typedef struct {
+    uint64_t handle;
+    uint8_t kind, api, fmt, ch, pcm;
+    uint8_t pad[3];
+    uint32_t len, rate;
+} PbPortStatus;
 typedef struct {
     uint32_t vseq; uint8_t vlarge, vsmall; int32_t vhandle;
     uint64_t vcalls, in_calls, in_merged;
     uint32_t native_act;
     uint32_t aseq; uint8_t hap_l, hap_r, spk; uint64_t a_calls, a_muted; uint32_t n_hap, n_spk;
     uint32_t tseq; uint8_t tcmd[2][56];   /* last trigger effect command, L2 and R2 */
+    uint32_t port_count;
+    PbPortStatus ports[PB_STATUS_PORTS];
+    uint32_t pcm_w[PB_PCM_PORTS], pcm_r[PB_PCM_PORTS], pcm_dropped[PB_PCM_PORTS];
 } PbStatus;
 /* Serialises kernel memory access (SDK kernel_copyout/in are not thread-safe).
  * Hold it around any kernel_* / shellui_pad_* call made outside the bridge. */
@@ -234,6 +245,10 @@ int pb_hooks_install(int want_input, int want_vibe, int want_audio, pid_t *out_p
 int pb_hooks_publish(pid_t pid, intptr_t args_addr, const PbPublishFrame *f, int enabled,
                      int mode, int owner, int silence);   /* mode: 0 both, 1 last used, 2 Steam Controller only */
 int pb_hooks_read(pid_t pid, intptr_t args_addr, PbStatus *st);
+/* Read raw haptic-audio bytes from a PbArgs PCM ring and advance its reader.
+ * Returns 0 and *out_len bytes; the caller supplies complete-frame capacity. */
+int pb_hooks_read_audio(pid_t pid, intptr_t args_addr, unsigned slot,
+                        void *buf, size_t capacity, size_t *out_len);
 int pb_hooks_set_silence(pid_t pid, intptr_t args_addr, int on);
 /* REMOVE_RETRY means one or more slots still point to our gateway and the
  * caller should retain ownership and retry. CONFLICT means the slot now
