@@ -372,6 +372,10 @@ static void *hooks_thread(void *arg) {
          * Controller is the active pad. Written every loop (even with input
          * merge off), so it is authoritative on its own. */
         pb_hooks_set_silence(g.pid, g.args, (settings.audio_on && sc2_active) ? 1 : 0);
+        /* Trigger travel for the game's scePadGetTriggerEffectState queries,
+         * independent of the input-merge setting (Astro Bot leaves merge off). */
+        if (have_st && sc2_active)
+            pb_hooks_publish_triggers(g.pid, g.args, p.analogButtons.l2, p.analogButtons.r2);
 
         if (owner != prev_owner) {
             LOG("game hooks: %s now controls the player\n", owner ? "Steam Controller" : "DualSense");

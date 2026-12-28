@@ -53,6 +53,10 @@ int pb_hooks_publish(pid_t pid, intptr_t args, const PbPublishFrame *frame,
     atomic_fetch_add(&mock_publish_calls,1);
     return 0;
 }
+int pb_hooks_publish_triggers(pid_t pid, intptr_t args, uint8_t l2, uint8_t r2) {
+    (void)pid; (void)args; (void)l2; (void)r2;
+    return 0;
+}
 
 int pb_hooks_read(pid_t pid, intptr_t args, PbStatus *status) {
     (void)pid; (void)args;

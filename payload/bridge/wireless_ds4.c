@@ -6801,7 +6801,7 @@ game_cache_find_table(
 
 #define PB_MAGIC       0x42505550u   /* "PUPB" */
 #define PB_MAX_HOOKS   16u
-#define PB_LAYOUT_VERSION 7u         /* bump whenever PbArgs OR the stub code changes */
+#define PB_LAYOUT_VERSION 8u         /* bump whenever PbArgs OR the stub code changes */
 #define PB_MAX_PORTS   24u
 #define PB_ZERO_BYTES  32768u
 #define PB_AUDIO_STALE_CALLS 120u
@@ -6833,6 +6833,7 @@ typedef struct {
     uint32_t r4;
     uint8_t  tcmd[2][56];             /* ScePadTriggerEffectCommand: u32 mode, pad, 48 bytes data */
     int32_t  tf_state[2];             /* last scePadGetTriggerEffectState value per trigger */
+    volatile uint8_t tf_l2, tf_r2;    /* latest SC2 trigger travel, published every loop */
     /* input (payload → game) */
     volatile uint32_t in_enabled;
     volatile uint32_t in_idx;
@@ -7033,25 +7034,22 @@ int32_t pb_set_trigger_stub(int32_t handle, const uint8_t *param, PbArgs *a)
 __attribute__((noinline, used, section(".text.pbhooks")))
 int32_t pb_get_trigger_state_stub(int32_t handle, int32_t *state, PbArgs *a)
 {
-    typedef int32_t (*get_fn)(int32_t, int32_t *);
-    typedef int32_t (*read_fn)(int32_t, uint8_t *);
-    int32_t r = ((get_fn)(uintptr_t)a->orig[14])(handle, state);
-    if (r == 0 && state && a->magic == PB_MAGIC) {
-        uint8_t pad[PB_PAD_SIZE];
-        uint8_t l2 = 0, r2 = 0;
-        if (a->orig[0] && ((read_fn)(uintptr_t)a->orig[0])(handle, pad) == 0) {
-            l2 = pad[8]; r2 = pad[9];                  /* ScePadData.analogButtons */
-        }
-        for (int t = 0; t < 2; t++) {
-            uint32_t mode = 0;
-            __builtin_memcpy(&mode, a->tcmd[t], 4);
-            int32_t s = sc2_trigger_effect_state(mode, a->tcmd[t] + 8,
-                                                 t ? r2 : l2, a->tf_state[t]);
-            a->tf_state[t] = s;
-            state[t] = s;
-        }
+    (void)handle;
+    if (!state || !a || a->magic != PB_MAGIC) return -1;
+    /* Do not call the original scePadGetTriggerEffectState or scePadReadState
+     * from inside this hook: the first version did and crashed Astro Bot
+     * right after the first trigger effect. Trigger travel arrives via
+     * pb_hooks_publish_triggers() from the payload's own input loop. */
+    uint8_t l2 = a->tf_l2, r2 = a->tf_r2;
+    for (int t = 0; t < 2; t++) {
+        uint32_t mode = 0;
+        __builtin_memcpy(&mode, a->tcmd[t], 4);
+        int32_t s = sc2_trigger_effect_state(mode, a->tcmd[t] + 8,
+                                             t ? r2 : l2, a->tf_state[t]);
+        a->tf_state[t] = s;
+        state[t] = s;
     }
-    return r;
+    return 0;
 }
 /* ── audio ports ───────────────────────────────────────────────────── */
 
@@ -7575,6 +7573,20 @@ int pb_hooks_publish(pid_t pid, intptr_t args_addr, const PbPublishFrame *f, int
     int r = pb_hooks_publish_locked(pid, args_addr, f, enabled, mode, owner, silence);
     pthread_mutex_unlock(&g_pb_bridge_lock);
     return r;
+}
+int pb_hooks_publish_triggers(pid_t pid, intptr_t args_addr, uint8_t l2, uint8_t r2)
+{
+#if !defined(__PROSPERO__)
+    (void)pid; (void)args_addr; (void)l2; (void)r2; return -1;
+#else
+    if (pid <= 0 || !args_addr) return -1;
+    uint8_t travel[2] = { l2, r2 };
+    pthread_mutex_lock(&g_pb_bridge_lock);
+    int r = game_bridge_process_write(pid, args_addr + (intptr_t)offsetof(PbArgs, tf_l2),
+                                      travel, sizeof(travel));
+    pthread_mutex_unlock(&g_pb_bridge_lock);
+    return r;
+#endif
 }
 int pb_hooks_read(pid_t pid, intptr_t args_addr, PbStatus *st)
 {
