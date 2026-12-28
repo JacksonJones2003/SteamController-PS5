@@ -6802,7 +6802,7 @@ game_cache_find_table(
 #define PB_MAX_PORTS   24u
 #define PB_ZERO_BYTES  32768u
 #define PB_PCM_RING_BYTES 16384u
-#define PB_PCM_MAX_FRAMES 256u
+#define PB_PCM_MAX_FRAMES 128u
 #define PB_AUDIO_STALE_CALLS 120u
 _Static_assert(GB_KINDS <= 16u, "PbArgs.orig too small");
 #define PB_PAD_SIZE    120u
