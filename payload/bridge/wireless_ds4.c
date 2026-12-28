@@ -6798,7 +6798,7 @@ game_cache_find_table(
 
 #define PB_MAGIC       0x42505550u   /* "PUPB" */
 #define PB_MAX_HOOKS   16u
-#define PB_LAYOUT_VERSION 8u         /* bump whenever PbArgs OR the stub code changes */
+#define PB_LAYOUT_VERSION 7u         /* bump whenever PbArgs OR the stub code changes */
 #define PB_MAX_PORTS   24u
 #define PB_ZERO_BYTES  32768u
 #define PB_PCM_RING_BYTES 16384u
@@ -6821,7 +6821,6 @@ typedef struct {
 typedef struct {
     uint32_t magic, version;
     uint64_t orig[16];                /* export addresses, by kind (GB_KINDS <= 16) */
-    uint64_t audio2_getstate;          /* libSceAudioOut sceAudioOut2PortGetState */
     /* vibration (game → payload) */
     volatile uint32_t vseq;
     volatile int32_t  vhandle;
@@ -7215,26 +7214,7 @@ int32_t pb_audio2_setattr_stub(uint64_t port, const uint8_t *attrs, uint32_t num
     uint8_t local[8 * 24];
     const void *zero_pcm = a->zero;       /* AudioOut2Pcm { const void *data; } */
     const uint8_t *pass = attrs;
-    int pi = (attrs && num && num <= 8u) ? pb_port_find(a, port) : -1;
-    if (pi < 0 && attrs && num && num <= 8u && a->audio2_getstate && a->a_ports < PB_MAX_PORTS) {
-        /* A title may open its pad audio ports before the hook page is
-         * installed. On the first SetAttributes call, ask the game's own
-         * libSceAudioOut for the port state; AudioOut2 type 6 (vibration)
-         * is a stereo port. The speaker route reports output 4 and one
-         * channel, while the main mix is not two channels. */
-        uint8_t state[64];
-        for (unsigned z = 0; z < sizeof(state); z++) state[z] = 0;
-        typedef int32_t (*getstate_fn)(uint64_t, uint8_t *);
-        int32_t gr = ((getstate_fn)(uintptr_t)a->audio2_getstate)(port, state);
-        if (gr == 0) {
-            uint16_t output = 0; uint8_t ch = state[2];
-            __builtin_memcpy(&output, state, 2);
-            if (ch == 2 && output != 4) {
-                pb_port_add(a, port, 1, 1, 2, 2, 256, 48000);
-                pi = pb_port_find(a, port);
-            }
-        }
-    }
+    int pi = (a->a_ports && attrs && num && num <= 8u) ? pb_port_find(a, port) : -1;
     if (pi >= 0) {
         for (uint32_t i = 0; i < num; i++) {
             uint32_t id; const void *val; uint64_t sz;
@@ -7327,7 +7307,6 @@ pb_hooks_install_locked(int want_input, int want_vibe, int want_audio, pid_t *ou
     intptr_t originals[GB_KINDS];
     uint32_t libaudio = 0;
     int have_audio = want_audio && get_lib_quiet(target, "libSceAudioOut", &libaudio) == 0;
-    intptr_t audio2_getstate = have_audio ? resolve_sym(target, libaudio, "sceAudioOut2PortGetState") : 0;
     for (unsigned k = 0; k < GB_KINDS; k++)
         originals[k] = k < 9 ? resolve_sym(target, libpad, nm[k])
                              : (have_audio ? resolve_sym(target, libaudio, nm[k]) : 0);
@@ -7426,7 +7405,6 @@ pb_hooks_install_locked(int want_input, int want_vibe, int want_audio, pid_t *ou
 
     static PbArgs a; memset(&a, 0, sizeof(a));   /* ~33 KB: static, installs are serialized */
     a.magic = PB_MAGIC; a.version = PB_LAYOUT_VERSION;
-    a.audio2_getstate = (uint64_t)(uintptr_t)audio2_getstate;
     for (unsigned k = 0; k < GB_KINDS; k++) a.orig[k] = (uint64_t)(originals[k] > 0 ? originals[k] : 0);
     a.in_enabled = 0; a.in_handle = -1; a.in_age = PB_STALE_READS + 1; a.in_mode = 1; a.in_owner = 0;
     a.hook_count = ns;
