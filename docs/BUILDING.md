@@ -1,5 +1,7 @@
 # Build and verify from a fresh checkout
 
+> **Firmware 14.42 fork.** For this branch, run [`scripts/build_fw1442.sh`](../scripts/build_fw1442.sh). It builds PS5 Payload SDK commit `dfcd88c` (the 14.42 support commit) and then this payload. The upstream v0.43 release-SDK instructions below are retained for the upstream v1.7.0 baseline. See [Firmware 14.42 fork](FORK_14.42.md).
+
 Community **PS5 Payload SDK v0.43**, source `d9c9519116944a7f1c22d262012c53b80b3520b7`. SDK ZIP SHA-256:
 
 ```text

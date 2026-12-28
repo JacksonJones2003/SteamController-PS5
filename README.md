@@ -4,20 +4,23 @@
 
 ![Steam Controller on PS5. A Steam Controller 2026 connects through the payload as a virtual DualSense.](docs/images/remap/hero.png)
 
-[![Download v1.7.0 Experimental](https://img.shields.io/badge/Download-v1.7.0_Experimental-4f73db)](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.7.0-experimental)
+[![Fork: PS5 Firmware 14.42](https://img.shields.io/badge/Fork-PS5_FW_14.42-4f73db)](docs/FORK_14.42.md)
 [![USB-C and Valve Puck](https://img.shields.io/badge/Connection-USB--C_%2B_Valve_Puck-267a68)](#quick-start)
 [![GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-8555b6)](LICENSE)
 
-[![Host tests](https://github.com/MNeroba/SteamController-PS5/actions/workflows/host-tests.yml/badge.svg?branch=main)](https://github.com/MNeroba/SteamController-PS5/actions/workflows/host-tests.yml)
-[![PS5 cross-build](https://github.com/MNeroba/SteamController-PS5/actions/workflows/ps5-cross-build.yml/badge.svg?branch=main)](https://github.com/MNeroba/SteamController-PS5/actions/workflows/ps5-cross-build.yml)
-[![PS5 Payload SDK v0.43](https://img.shields.io/badge/PS5_Payload_SDK-v0.43-395a88)](docs/BUILDING.md)
+[![Host tests](https://github.com/JacksonJones2003/SteamController-PS5/actions/workflows/host-tests.yml/badge.svg?branch=fw-14.42)](https://github.com/JacksonJones2003/SteamController-PS5/actions/workflows/host-tests.yml)
+[![PS5 cross-build](https://github.com/JacksonJones2003/SteamController-PS5/actions/workflows/ps5-cross-build.yml/badge.svg?branch=fw-14.42)](https://github.com/JacksonJones2003/SteamController-PS5/actions/workflows/ps5-cross-build.yml)
+[![PS5 Payload SDK dfcd88c](https://img.shields.io/badge/PS5_Payload_SDK-dfcd88c-395a88)](https://github.com/ps5-payload-dev/sdk/commit/dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0)
 
 [Quick start](#quick-start) · [Controller gallery](#visual-remapping) · [Build from source](#build-from-source) · [Documentation](docs/README.md)
 
 </div>
 
 > [!IMPORTANT]
-> **Experimental PS5 homebrew.** The project has passed host tests and PS5 cross-builds. Physical console validation is pending. Firmware **13.60** is the intended test target and compatibility is unverified. Running the ELF requires an independently confirmed compatible development loader.
+> **PS5 firmware 14.42 fork.** This branch rebuilds the upstream v1.7.0 source against PS5 Payload SDK commit `dfcd88c`, which adds the 14.42 kernel-address table. The upstream v1.7.0 release ELF lacks that change and exits before startup on 14.42. Build this branch with [`scripts/build_fw1442.sh`](scripts/build_fw1442.sh); see [Firmware 14.42 fork](docs/FORK_14.42.md) for the verified console behavior, limitations and Media-tile fallback.
+
+> [!IMPORTANT]
+> **Experimental PS5 homebrew.** Upstream's intended test target is firmware **13.60**; this fork's measured target is **14.42**. The measured fork test covers startup, Puck detection and virtual-pad injection; the full feature set is still unverified. Running the ELF requires an independently confirmed compatible development loader.
 
 ## Make the controller yours
 
@@ -30,6 +33,10 @@ One native payload takes input from one **Steam Controller 2026** over USB-C or 
 | Set either pad to touchpad, stick, or D-pad mode. Assign each pad click independently. | Keep a default layout, customize individual games, and import or export profiles as files. Preview assignments before saving. |
 
 **Game feedback** uses classic PS4-style rumble automatically when the virtual pad exposes it. PS5-native haptics use opt-in experimental game hooks, which are off by default. Trigger effects can translate into vibration. Use **Vibration test** to check feedback from the controller itself. [Feedback and setup details](docs/development/LOADING.md#safe-defaults-and-in-game-feedback)
+
+### Fork build — firmware 14.42
+
+This branch adds firmware 14.42 support by building against PS5 Payload SDK commit `dfcd88c`. The payload source logic is unchanged; the SDK's 14.42 CRT case supplies the kernel address table. The internal version string remains `v1.7.0-experimental`; diagnostics identify the fork through SDK version `dfcd88c` and the embedded source SHA. See [Firmware 14.42 fork](docs/FORK_14.42.md) for the build, measured console behavior and limitations.
 
 ### Changes in v1.7.0-experimental
 
@@ -57,12 +64,15 @@ The host preview shows the current source. The four separate views highlight eve
 
 ## Quick start
 
+> [!NOTE]
+> **Firmware 14.42:** use the fork build from [`scripts/build_fw1442.sh`](scripts/build_fw1442.sh) or the PS5 cross-build artifact from this fork. The upstream v1.7.0 release link in step 1 does not contain the 14.42 SDK fix.
+
 1. Download the [v1.7.0-experimental ELF](https://github.com/MNeroba/SteamController-PS5/releases/download/dev/v1.7.0-experimental/SteamController-PS5-v1.7.0-experimental.elf) and its [SHA-256 file](https://github.com/MNeroba/SteamController-PS5/releases/download/dev/v1.7.0-experimental/SteamController-PS5-v1.7.0-experimental.elf.sha256). The ELF includes the settings page and icon. [Release notes](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.7.0-experimental)
 2. Verify the checksum, keep your native DualSense handy, and load the ELF with your compatible development loader. [Loading guide](docs/development/LOADING.md)
 3. Wait for the WebUI ready message and connect your Steam Controller over USB-C or through the official Puck. On first launch the payload creates the Default profile.
 4. Open **Media → Steam Controller Settings**. After a reboot, start the ELF again before opening the tile. The tile opens settings for a running payload.
 
-**No tile?** On the PS5 itself, open `http://127.0.0.1:8090/` in an available browser. You can use settings there or retry from **Settings & help → PS5 tile → Create tile on PS5**. Automatic registration requires the per-title installer. The optional global fallback requires separate confirmation and may register other staged applications.
+**No tile?** On the PS5 itself, open `http://127.0.0.1:8090/` in an available browser. You can use settings there or retry from **Settings & help → PS5 tile → Create tile on PS5**. Automatic registration requires the per-title installer. The optional global fallback requires separate confirmation and may register other staged applications. On firmware 14.42, the per-title installer reports `TitleDir unavailable`; use the same **Create tile on PS5** global fallback (confirmation required) or the local page.
 
 If registration times out, check **Media** before trying again. If you see **Registration already in progress**, wait for the first request to finish.
 
@@ -90,11 +100,11 @@ The test suite covers the protocol, controller lifecycle, profile storage and th
 
 ## Build from source
 
-Set up LLVM 18 and the community PS5 Payload SDK v0.43. The payload build produces `payload/ghost-control-ps5.elf`. [Build and verification guide](docs/BUILDING.md)
+Set up LLVM 18. The upstream v1.7.0 baseline uses the community PS5 Payload SDK v0.43; this fork's firmware 14.42 build uses SDK commit `dfcd88c` and is built by `scripts/build_fw1442.sh`. The payload build produces `payload/ghost-control-ps5.elf`. [Build and verification guide](docs/BUILDING.md) · [Firmware 14.42 fork](docs/FORK_14.42.md)
 
 ```sh
 make -C tests test
-make -C payload
+scripts/build_fw1442.sh
 ```
 
 [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)

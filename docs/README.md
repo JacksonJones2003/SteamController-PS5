@@ -1,5 +1,7 @@
 # Documentation
 
+**Firmware 14.42 fork:** see [Firmware 14.42 fork](FORK_14.42.md) for the SDK `dfcd88c` build, the measured console behavior and the Media-tile fallback. The upstream v1.7.0 documentation below remains the baseline.
+
 The [v1.7.0-experimental](https://github.com/MNeroba/SteamController-PS5/releases/tag/dev/v1.7.0-experimental) prerelease combines the December 27 updates and F127–F217. See the [loading guide](development/LOADING.md) for first launch and phone setup, the [changelog](../CHANGELOG.md#v170-experimental) for changes and [release evidence](development/DEV_RELEASE.md) for verified downloads. Physical PS5 behavior remains unverified.
 
 The [v1.6.12 follow-up audit (Russian)](development/RELEASE_AUDIT_1.6.12.md) compares F197–F207 across two source revisions. It records the [F208–F217 fixes](development/RELEASE_AUDIT_1.6.12.md#исправления-f208f217) and the limits of host testing.
