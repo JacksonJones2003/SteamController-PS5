@@ -1843,3 +1843,8 @@ The owner retained Dependabot and changed the GitHub Actions version check from 
 - Built source `c83fe3560d81b05387931475307f90df89829ecf` with SDK `dfcd88c`: 2,377,080 bytes, SHA-256 `851cf7fc804dd5276e57e0f2e33c2572f1aefd70e12ed28ad3e9ffaa6e3aca11`; embedded source verified.
 - Uploaded as `local/steamcontroller-ps5-fw1442-swipe`, set it as the autoload slot, changed the Default profile to `LPAD=SWIPE`/`RPAD=DPAD` with both clicks `CROSS`, and restarted while ASTRO BOT was running. The log shows `Default profile active`; the pre-Swipe slot remains installed. Physical menu feel still requires user testing.
 - Temporary BFpilot helper, worker, data and Media tile were removed; game hooks remain enabled but still fail `-6 (kstuff remote calls unavailable)`.
+
+## 2026-12-28 — trigger-state build crashed Astro Bot; rolled back
+
+- Loaded `fw-14.42-trigstate` (71beb53) after the console recovered; log showed the third trigger hook (`3 vibration/trigger`) and `first trigger effect`, then Astro Bot died/relaunched. PS5 stayed reachable; no console crash.
+- Rolled back to stable `local/steamcontroller-ps5-fw1442-swipe-mp` (pid 120); autoload stable. Trigger-state fix withdrawn pending crash review. PCM goal remains blocked; no PCM code was loaded.

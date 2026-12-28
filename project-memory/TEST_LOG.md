@@ -1979,3 +1979,9 @@ EXTERNAL_HARDWARE for earlier code only. [Issue 11](https://github.com/MNeroba/S
 ## Fork 14.42 Swipe build and install
 
 - **FORK-09 — VERIFIED_PS5_BUILD and install.** Built source `c83fe3560d81b05387931475307f90df89829ecf` with SDK `dfcd88c`: 2,377,080 bytes, SHA-256 `851cf7fc804dd5276e57e0f2e33c2572f1aefd70e12ed28ad3e9ffaa6e3aca11`; embedded source verified. Uploaded as `local/steamcontroller-ps5-fw1442-swipe`, autoload set to it, Default profile set to `LPAD=SWIPE`, `RPAD=DPAD`, both clicks `CROSS`, payload restarted to pid 327 while ASTRO BOT (`PPSA21564`) was running. The pre-Swipe build (`local/steamcontroller-ps5-fw1442`, SHA `eac453…`) was retained. Physical feel of Swipe mode and user confirmation remain. Game hooks still fail `-6 (kstuff remote calls unavailable)`.
+
+## Trigger-state hook — Astro Bot crash (2026-12-28)
+
+- **The first hardware test of `fw-14.42-trigstate` (71beb53, SHA 5973928d…) matched the new hook but crashed Astro Bot.** Log sequence: `game hooks: install on PPSA21564 → 1 (hooked 0 input, 3 vibration/trigger, 2 audio slot(s))`, `first vibration`, `first trigger effect`, then `install → -2 (no game process)` and `running title '(none)'`; the game relaunched and later the console stayed reachable (pldmgr/BFpilot up).
+- The trigger build was immediately rolled back to `local/steamcontroller-ps5-fw1442-swipe-mp`; autoload reset to the stable chain. The trigger-state build is withdrawn pending a crash review; **do not redeploy it**. The stable pre-trigger build has no two-stage state reporting, so the Astro Bot levels remain unfixed.
+- **Prime suspect:** the new `pb_get_trigger_state_stub` in `payload/bridge/wireless_ds4.c` (calls the original `scePadGetTriggerEffectState` and `orig[0]` read, writes two int32 states). It was the only new runtime code. Not proven.
