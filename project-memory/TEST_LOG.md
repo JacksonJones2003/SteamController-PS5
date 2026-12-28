@@ -1991,3 +1991,8 @@ EXTERNAL_HARDWARE for earlier code only. [Issue 11](https://github.com/MNeroba/S
 - Review finding: `pb_get_trigger_state_stub` (71beb53) called the original `scePadGetTriggerEffectState` and the game's `scePadReadState` from inside the game's import hook. The hook matched (`3 vibration/trigger`), the log reached `first trigger effect`, and Astro Bot crashed; the console stayed up.
 - Fix (e301b84): removed both re-entrant calls. The payload now publishes SC2 trigger travel into `PbArgs.tf_l2/tf_r2` via `pb_hooks_publish_triggers()` every game-hook loop (independent of input merge); the stub computes the state from the game's captured trigger command and that travel, keeping the weapon-fired latch. `PB_LAYOUT_VERSION` 8.
 - Host full suite exit 0; target stub block 0x1960 (6496 bytes, under 16384). Deployed as `local/steamcontroller-ps5-fw1442-trigstate2` (pid 144); hardware test pending user launch of Astro Bot.
+
+## Trigger-state rebuild e301b84 — Astro Bot crashed again (2026-12-28)
+
+- The safe rebuild (re-entrant calls removed; payload-published trigger travel) **also crashed Astro Bot** right after the first trigger effect. Log: `game hooks: install on PPSA21564 → 1 (3 vibration/trigger)`, `first vibration`, `first trigger effect`, then `install → -2 (no game process)`; PS5 stayed up.
+- Therefore the re-entrant original/read calls were not the (only) cause. The `scePadGetTriggerEffectState` hook itself is still unsafe for Astro Bot; the trigger-state fix is withdrawn. Rolled back again to `local/steamcontroller-ps5-fw1442-swipe-mp`, autoload stable. Two-stage triggers remain unfixed.
