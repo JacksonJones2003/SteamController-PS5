@@ -12,7 +12,7 @@ M1-252: [upstream/runtime comparison](../docs/development/UPSTREAM_RUNTIME_COMPA
 | [TEST_LOG](TEST_LOG.md) | Exact commands, environments, hashes and results; stable gate reads this path |
 | [SESSION_LOG](SESSION_LOG.md) | Work sequence and publication acknowledgements |
 | [HARDWARE_MATRIX](HARDWARE_MATRIX.md) | Owner-reported target vs measured physical evidence |
-| [FORK_14.42](FORK_14.42.md) | Firmware 14.42 fork build, SDK `dfcd88c` evidence and limitations |
+| [FORK_14.42](FORK_14.42.md) | Firmware 14.42 fork build, Swipe, kstuff + max-protection game-hook evidence and limitations |
 
 Read current summaries first; use historical logs to trace a particular ADR, defect or test. M1-220/221 preserves binding/profile history; M1-229 is published dev.2, M1-232/234 is the earlier single-ELF tile candidate, M1-235–237 records the LibrePad integration, M1-238 is published dev.3, M1-239/240 records public preparation, M1-243 is published dev.4, and M1-246/247 is published dev.5; M1-249 records published dev.6 and Public visibility/security settings. Future release publication requires explicit owner approval. Logs and old negative attempts are retained; no hardware result has been changed.
 

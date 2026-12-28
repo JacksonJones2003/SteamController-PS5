@@ -1843,3 +1843,10 @@ The owner retained Dependabot and changed the GitHub Actions version check from 
 - Built source `c83fe3560d81b05387931475307f90df89829ecf` with SDK `dfcd88c`: 2,377,080 bytes, SHA-256 `851cf7fc804dd5276e57e0f2e33c2572f1aefd70e12ed28ad3e9ffaa6e3aca11`; embedded source verified.
 - Uploaded as `local/steamcontroller-ps5-fw1442-swipe`, set it as the autoload slot, changed the Default profile to `LPAD=SWIPE`/`RPAD=DPAD` with both clicks `CROSS`, and restarted while ASTRO BOT was running. The log shows `Default profile active`; the pre-Swipe slot remains installed. Physical menu feel still requires user testing.
 - Temporary BFpilot helper, worker, data and Media tile were removed; game hooks remain enabled but still fail `-6 (kstuff remote calls unavailable)`.
+
+## 2026-12-28 UTC — kstuff and 14.x game-hook recovery
+
+- The user approved loading the kernel payload ("ok do it"). Downloaded kstuff-ng v1.06 `kstuff-14xx.elf` with its matching SHA-256, uploaded it as `local/kstuff`, verified the console copy, and loaded it as pid 352.
+- Game hooks then passed the remote-call check but failed `-10 (mprotect failed)`. Ported PoorDS4 v0.3.1-beta.6's `protection_limit.h`/`game_process_watch.h` and remote-mprotect widening into the vendored bridge, source `70c8289`; target build and full host suite passed.
+- Installed the protection-fix build as `local/steamcontroller-ps5-fw1442-swipe-mp`; autoload now begins with `local/kstuff`. Game hooks installed on PPSA02225 (Ghost of Tsushima): 1 vibration/trigger and 2 audio slots, and the control line. Actual Astro Bot haptic feel, post-reboot autoload and Swipe feel remain user checks.
+- Removed the temporary BFpilot helper, worker, data and Media tile; kept kstuff, the new payload and the autoload. See FORK-10 in [FORK_14.42](FORK_14.42.md).
