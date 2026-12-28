@@ -237,7 +237,7 @@ static int unhook(const char *why) {
 static void *hooks_thread(void *arg) {
     (void)arg;
     char cur[SC2_ID_MAX + 1] = "";
-    int64_t title_since = 0, next_try = 0, next_stat = 0;
+    int64_t next_try = 0, next_stat = 0;
     int tries = 0, rumbling = 0, recover_motor = 0;
     uint32_t last_vseq = 0, last_pad_seq = 0, last_native_act = 0, last_aseq = 0, last_tseq = 0;
     int64_t last_hap_ms = 0;
@@ -271,7 +271,6 @@ static void *hooks_thread(void *arg) {
             else { active_set(0); g.pid = -1; g.args = 0; }
             snprintf(cur, sizeof(cur), "%s", t);
             last_in = want_in; last_vib = want_vib;
-            title_since = strcmp(t, g.title) ? now : title_since;
             tries = 0; next_try = 0; last_vseq = 0; last_tseq = 0; recover_motor = 0;
             last_pcm_ms = 0; pcm_streaming = 0; pcm_logged = 0; audio_sig = 0;
             memset(pcm_ready, 0, sizeof(pcm_ready)); memset(pcm_sig, 0, sizeof(pcm_sig));
@@ -303,10 +302,10 @@ static void *hooks_thread(void *arg) {
 
         if (g.state != 2) {
             if (g.state == 3 && tries >= 12) { hook_sleep_us(250000); continue; }
-            if (tries >= 40) { set_state(3, "gave up: game never finished loading its pad library"); tries = 12; continue; }
-            if (now - title_since < 1500 || now < next_try) {
+            if (tries >= 200) { set_state(3, "gave up: game never finished loading its pad library"); tries = 12; continue; }
+            if (now < next_try) {
                 if (g.state != 1) set_state(1, "waiting for the game to finish loading");
-                hook_sleep_us(100000); continue;
+                hook_sleep_us(10000); continue;
             }
             pid_t pid; intptr_t args; char why[96];
             int r = pb_hooks_install(want_in, want_vib, settings.audio_on, &pid, &args, why, sizeof(why));
@@ -320,8 +319,9 @@ static void *hooks_thread(void *arg) {
                 active_set(r == 1 && want_in);
                 if (r == PB_HOOKS_INSTALL_PENDING) { rollback_pending = 1; continue; }
             } else {
-                set_state(r == -4 ? 1 : 3, why);
-                next_try = now + (r == -4 ? 1000 : 5000);
+                int retryable = (r == -4 || r == -7);
+                set_state(retryable ? 1 : 3, why);
+                next_try = now + (retryable ? 50 : 5000);
             }
             continue;
         }
@@ -334,7 +334,7 @@ static void *hooks_thread(void *arg) {
             }
             feedback_update(0, 0);
             rumbling = 0; last_hap_ms = 0;
-            active_set(0); g.pid = -1; g.args = 0; title_since = now; tries = 0;
+            active_set(0); g.pid = -1; g.args = 0; tries = 0;
             last_vseq = 0; recover_motor = 0;
             last_pcm_ms = 0; pcm_streaming = 0; pcm_logged = 0; audio_sig = 0;
             memset(pcm_ready, 0, sizeof(pcm_ready)); memset(pcm_sig, 0, sizeof(pcm_sig));
