@@ -222,6 +222,20 @@ int main(void) {
     CHECK(sc2_profile_parse_checked("A=CROSS\nA=CIRCLE\n", &roundtrip, 0) == -1);
     CHECK(memcmp(&p, &roundtrip, sizeof(p)) == 0);
 
+    sc2_profile_t swipe;
+    sc2_profile_default(&swipe);
+    CHECK(swipe.lpad == PAD_TOUCH && swipe.rpad == PAD_TOUCH);
+    sc2_profile_parse("LPAD=SWIPE\nRPAD=SWIPE\n", &swipe);
+    CHECK(swipe.lpad == PAD_SWIPE && swipe.rpad == PAD_SWIPE);
+    bytes = sc2_profile_format(&swipe, serialized, sizeof(serialized));
+    CHECK(bytes > 0);
+    CHECK(strstr(serialized, "LPAD=SWIPE\n") != NULL);
+    CHECK(strstr(serialized, "RPAD=SWIPE\n") != NULL);
+    sc2_profile_default(&roundtrip);
+    CHECK(sc2_profile_parse_checked(serialized, &roundtrip, 1) == 0);
+    CHECK(roundtrip.lpad == PAD_SWIPE && roundtrip.rpad == PAD_SWIPE);
+    CHECK(sc2_profile_parse_checked("LPAD=BOGUS\n", &roundtrip, 0) == -1);
+
     printf("Steam profile parser checks passed (%d checks)\n", checks);
     return 0;
 }

@@ -23,5 +23,8 @@ uint8_t steam_trigger_to_u8(int16_t value);
 void steam_pad_touch_map(int16_t x, int16_t y, int right_half,
                          uint8_t finger, steam_touch_position_t *out);
 uint32_t steam_pad_to_dpad(int16_t x, int16_t y);
+void steam_pad_relative_to_stick(int16_t x, int16_t y,
+                                 int16_t origin_x, int16_t origin_y,
+                                 int16_t *out_x, int16_t *out_y);
 
 #endif

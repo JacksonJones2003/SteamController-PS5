@@ -508,16 +508,46 @@ int sc2_handle_packet(const uint8_t *b, uint32_t len, ScePadData *o, int *link,
     int16_t lpx = report->left_pad_x, lpy = report->left_pad_y;
     int16_t rpx = report->right_pad_x, rpy = report->right_pad_y;
     int nf = 0;
+    if (P.lpad != PAD_SWIPE) input_state->lpad_swipe_active = 0;
+    if (P.rpad != PAD_SWIPE) input_state->rpad_swipe_active = 0;
     if (lpt) switch (P.lpad) {
         case PAD_TOUCH: pad_touch(&o->touchData.touch[nf++], lpx, lpy, 0, 0); break;
         case PAD_STICK: lx = lpx; ly = lpy; break;
         case PAD_DPAD:  btn |= pad_dpad(lpx, lpy); break;
-    }
+        case PAD_SWIPE: {
+            if (!input_state->lpad_swipe_active) {
+                input_state->lpad_origin_x = lpx;
+                input_state->lpad_origin_y = lpy;
+                input_state->lpad_swipe_active = 1;
+            }
+            int16_t sx, sy;
+            steam_pad_relative_to_stick(lpx, lpy,
+                input_state->lpad_origin_x, input_state->lpad_origin_y,
+                &sx, &sy);
+            lx = sx; ly = sy;
+            break;
+        }
+        default: break;
+    } else input_state->lpad_swipe_active = 0;
     if (rpt) switch (P.rpad) {
         case PAD_TOUCH: pad_touch(&o->touchData.touch[nf++], rpx, rpy, 1, 1); break;
         case PAD_STICK: rx = rpx; ry = rpy; break;
         case PAD_DPAD:  btn |= pad_dpad(rpx, rpy); break;
-    }
+        case PAD_SWIPE: {
+            if (!input_state->rpad_swipe_active) {
+                input_state->rpad_origin_x = rpx;
+                input_state->rpad_origin_y = rpy;
+                input_state->rpad_swipe_active = 1;
+            }
+            int16_t sx, sy;
+            steam_pad_relative_to_stick(rpx, rpy,
+                input_state->rpad_origin_x, input_state->rpad_origin_y,
+                &sx, &sy);
+            rx = sx; ry = sy;
+            break;
+        }
+        default: break;
+    } else input_state->rpad_swipe_active = 0;
     o->touchData.fingers = (uint8_t)nf;
 
     o->leftStick.x  = steam_axis_to_u8(lx, dz, 0);

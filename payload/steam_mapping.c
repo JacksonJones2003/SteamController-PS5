@@ -32,3 +32,17 @@ uint32_t steam_pad_to_dpad(int16_t x, int16_t y) {
     if (x >  radius) buttons |= STEAM_DPAD_RIGHT;
     return buttons;
 }
+
+void steam_pad_relative_to_stick(int16_t x, int16_t y,
+                                 int16_t origin_x, int16_t origin_y,
+                                 int16_t *out_x, int16_t *out_y) {
+    if (!out_x || !out_y) return;
+    int32_t dx = (int32_t)x - origin_x;
+    int32_t dy = (int32_t)y - origin_y;
+    if (dx > INT16_MAX) dx = INT16_MAX;
+    else if (dx < INT16_MIN) dx = INT16_MIN;
+    if (dy > INT16_MAX) dy = INT16_MAX;
+    else if (dy < INT16_MIN) dy = INT16_MIN;
+    *out_x = (int16_t)dx;
+    *out_y = (int16_t)dy;
+}

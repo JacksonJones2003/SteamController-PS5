@@ -14,8 +14,8 @@ enum {
     SC2_IN_COUNT
 };
 
-/* Trackpad behaviour */
-enum { PAD_OFF, PAD_TOUCH, PAD_STICK, PAD_DPAD };
+/* Trackpad behaviour: absolute or relative surface modes. */
+enum { PAD_OFF, PAD_TOUCH, PAD_STICK, PAD_DPAD, PAD_SWIPE, PAD_MODE_COUNT };
 
 /* Gyro aiming: when the gyro steers the right stick */
 enum { GYRO_OFF, GYRO_ALWAYS, GYRO_GRIP_ANY, GYRO_GRIP_BOTH, GYRO_RPAD, GYRO_RSTICK, GYRO_MODES };

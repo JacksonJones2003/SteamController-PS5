@@ -75,6 +75,9 @@ typedef struct {
     int64_t qam_since_ms;
     uint32_t previous_actions;
     uint8_t qam_latched;
+    int16_t lpad_origin_x, lpad_origin_y;
+    int16_t rpad_origin_x, rpad_origin_y;
+    uint8_t lpad_swipe_active, rpad_swipe_active;
 } sc2_input_state_t;
 
 void sc2_input_state_reset(sc2_input_state_t *state);

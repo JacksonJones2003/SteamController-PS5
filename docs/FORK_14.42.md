@@ -3,7 +3,9 @@
 This fork builds the upstream v1.7.0 source with PS5 Payload SDK commit
 `dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0`, the SDK revision that adds firmware
 14.42 support. The relevant SDK change adds `0x14420000` to the CRT kernel
-address table. No payload source logic was changed. `payload/version.h` now
+address table. The firmware fix itself is therefore SDK-only. This branch also
+adds one fork-only input feature, a relative Swipe trackpad mode (below); apart
+from that mode, payload behavior follows upstream v1.7.0. `payload/version.h`
 reports SDK version `dfcd88c`; the internal version string remains
 `v1.7.0-experimental` so upstream metadata, changelog and release checks remain
 valid.
@@ -33,6 +35,25 @@ The script:
 The cached SDK is reused only when its marker matches the pinned commit.
 `LLVM_CONFIG` can point to another LLVM 18 installation. The payload embeds its
 source SHA from the checked-out commit.
+
+## Fork-only trackpad Swipe mode
+
+The profile editor and `LPAD`/`RPAD` settings now accept `SWIPE` in addition to
+`OFF`, `TOUCH`, `STICK` and `DPAD`. In Swipe mode:
+
+- touching the pad records the finger's starting point as neutral;
+- dragging maps the displacement from that point to the corresponding stick
+  (left pad → left stick, right pad → right stick), so a short drag is a partial
+  deflection and a longer drag is stronger;
+- lifting the finger clears the gesture and returns that stick to its physical
+  source.
+
+`SWIPE` is relative rather than absolute, so touching off-center does not jump
+the stick to that position. It is intended for menus and lists. `TOUCH` remains
+the DualSense touch surface, `STICK` remains absolute, and `DPAD` remains the
+discrete direction mode. Existing profiles are unchanged until one of these
+values is selected. Assignment clicks are independent and were not changed by
+this mode.
 
 ## Measured console behavior
 
@@ -78,7 +99,13 @@ rumble/haptics, motion, touch or cleanup. Those checks remain to be performed.
   environment does not expose the kstuff remote-call primitive used by the
   PoorDS4 bridge. Classic PS4-style rumble and the local Vibration test use
   separate paths. A 14.42-compatible kstuff layer is required for game hooks;
-  no payload setting can supply it.
+  no payload setting can supply it. **Loader finding (external, 2026-12-28):**
+  [kstuff-ng v1.06](https://github.com/EchoStretch/kstuff-ng/releases/tag/v1.06)
+  advertises 1.00–14.42 support (`kstuff-14xx.elf` for 14.xx) and requires an
+  existing exploit/loader that supplies kernel R/W. The current console does
+  not load a kstuff payload, which is consistent with the failing kekcall
+  check. Installing a kernel payload requires explicit approval and was not
+  done.
 - **Optional features:** DualSense hand-off, bridge probing and direct HID
   remain off by default. They target the 13.60 source and were not verified on
   14.42. Leave them off apart from the read-only bridge check.

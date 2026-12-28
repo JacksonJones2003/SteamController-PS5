@@ -430,6 +430,7 @@ dialog.profile-guard::backdrop{background:#0009}
       <div class="card"><div class="rows">
         <div class="opt"><span class="lbl">Left trackpad</span><div class="seg" data-k="LPAD" role="group" aria-label="Left trackpad mode"></div></div>
         <div class="opt"><span class="lbl">Right trackpad</span><div class="seg" data-k="RPAD" role="group" aria-label="Right trackpad mode"></div></div>
+        <div class="opt"><span class="lbl">Swipe mode<small>Touch starts neutral, dragging deflects the left or right stick in the swipe direction, and lifting recenters it. Use Touchpad mode for the DualSense touch surface.</small></span></div>
         <label class="opt"><span class="lbl">Invert left stick up/down</span><input type="checkbox" data-k="INVERT_LY"></label>
         <label class="opt"><span class="lbl">Invert right stick up/down</span><input type="checkbox" data-k="INVERT_RY"></label>
         <label class="opt"><span class="lbl">Swap left and right sticks</span><input type="checkbox" data-k="SWAP_STICKS"></label>
@@ -657,7 +658,7 @@ const ICON=/*__ICONS__*/{};
 function ic(key,cls){const u=ICON[key];return u?`<img class="${cls||"ic"}" src="${u}" alt="" aria-hidden="true">`:""}
 const DEFAULTS={A:"CROSS",B:"CIRCLE",X:"SQUARE",Y:"TRIANGLE",LB:"L1",RB:"R1",LT:"L2",RT:"R2",L3:"L3",R3:"R3",DUP:"UP",DDOWN:"DOWN",DLEFT:"LEFT",DRIGHT:"RIGHT",VIEW:"CREATE",MENU:"OPTIONS",STEAM:"PS",QAM:"NONE",L4:"L3",L5:"L1+R1",R4:"R3",R5:"L3+R3",LPAD_CLICK:"TOUCHPAD",RPAD_CLICK:"TOUCHPAD"};
 const RESERVED="QAM", RESERVED_TXT="Reserved: hold 5 s to pause or resume SteamController-PS5";
-const PADS=[["OFF","Off"],["TOUCH","Touchpad"],["STICK","Stick"],["DPAD","D-pad"]];
+const PADS=[["OFF","Off"],["TOUCH","Touchpad"],["STICK","Stick"],["DPAD","D-pad"],["SWIPE","Swipe"]];
 const GAXES=[["YAW","Turning"],["ROLL","Tilting"]];
 const RSTICKS=[["NORMAL","Normal"],["FLICK","Flick stick"]];
 const TFX_PRESETS=[[0,"Off"],[50,"Light"],[100,"Normal"],[150,"Strong"]];

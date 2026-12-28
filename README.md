@@ -17,7 +17,7 @@
 </div>
 
 > [!IMPORTANT]
-> **PS5 firmware 14.42 fork.** This branch rebuilds the upstream v1.7.0 source against PS5 Payload SDK commit `dfcd88c`, which adds the 14.42 kernel-address table. The upstream v1.7.0 release ELF lacks that change and exits before startup on 14.42. Build this branch with [`scripts/build_fw1442.sh`](scripts/build_fw1442.sh); see [Firmware 14.42 fork](docs/FORK_14.42.md) for the verified console behavior, limitations and Media-tile fallback.
+> **PS5 firmware 14.42 fork.** This branch rebuilds the upstream v1.7.0 source against PS5 Payload SDK commit `dfcd88c`, which adds the 14.42 kernel-address table. The upstream v1.7.0 release ELF lacks that change and exits before startup on 14.42. The fork also adds a relative Swipe trackpad mode; the rest of the payload follows upstream v1.7.0. Build this branch with [`scripts/build_fw1442.sh`](scripts/build_fw1442.sh); see [Firmware 14.42 fork](docs/FORK_14.42.md) for the verified console behavior, limitations and Media-tile fallback.
 
 > [!IMPORTANT]
 > **Experimental PS5 homebrew.** Upstream's intended test target is firmware **13.60**; this fork's measured target is **14.42**. The measured fork test covers startup, Puck detection and virtual-pad injection; the full feature set is still unverified. Running the ELF requires an independently confirmed compatible development loader.
@@ -30,13 +30,13 @@ One native payload takes input from one **Steam Controller 2026** over USB-C or 
 | --- | --- |
 | Put all four rear buttons to work. Give a button a combo, a long press, a double press, or a second job on a Shift layer. | Aim with gyro and use the right stick to turn quickly with Flick Stick. Tune motion and stick response per profile. |
 | **Two trackpads, two jobs** | **Profiles you can take with you** |
-| Set either pad to touchpad, stick, or D-pad mode. Assign each pad click independently. | Keep a default layout, customize individual games, and import or export profiles as files. Preview assignments before saving. |
+| Set either pad to touchpad, stick, D-pad, or relative Swipe mode. Assign each pad click independently. | Keep a default layout, customize individual games, and import or export profiles as files. Preview assignments before saving. |
 
 **Game feedback** uses classic PS4-style rumble automatically when the virtual pad exposes it. PS5-native haptics use opt-in experimental game hooks, which are off by default. Trigger effects can translate into vibration. Use **Vibration test** to check feedback from the controller itself. On the 14.42 fork, the read-only game-bridge check passes the structural ABI, but game hooks fail with `kstuff remote calls unavailable`; PS5-native haptics and trigger capture remain blocked on that firmware. [Feedback and setup details](docs/development/LOADING.md#safe-defaults-and-in-game-feedback)
 
 ### Fork build — firmware 14.42
 
-This branch adds firmware 14.42 support by building against PS5 Payload SDK commit `dfcd88c`. The payload source logic is unchanged; the SDK's 14.42 CRT case supplies the kernel address table. The internal version string remains `v1.7.0-experimental`; diagnostics identify the fork through SDK version `dfcd88c` and the embedded source SHA. See [Firmware 14.42 fork](docs/FORK_14.42.md) for the build, measured console behavior and limitations.
+This branch adds firmware 14.42 support by building against PS5 Payload SDK commit `dfcd88c`. The firmware fix itself is the SDK's 14.42 CRT case; apart from the fork-only relative Swipe trackpad mode, payload behavior follows upstream v1.7.0. The internal version string remains `v1.7.0-experimental`; diagnostics identify the fork through SDK version `dfcd88c` and the embedded source SHA. See [Firmware 14.42 fork](docs/FORK_14.42.md) for the build, measured console behavior and limitations.
 
 ### Changes in v1.7.0-experimental
 

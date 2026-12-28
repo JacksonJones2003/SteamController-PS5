@@ -55,7 +55,7 @@ static const struct { const char *n; uint32_t m; } k_out[] = {
 };
 #define N_OUT ((int)(sizeof(k_out)/sizeof(k_out[0])))
 
-static const char *k_pad[] = { "OFF", "TOUCH", "STICK", "DPAD" };
+static const char *k_pad[PAD_MODE_COUNT] = { "OFF", "TOUCH", "STICK", "DPAD", "SWIPE" };
 static const char *k_gyro[GYRO_MODES] = { "OFF", "ALWAYS", "GRIP", "GRIPS", "RPAD", "RSTICK" };
 static const char *k_gyro_axis[] = { "YAW", "ROLL" };
 
@@ -188,7 +188,7 @@ void sc2_profile_parse(const char *text, sc2_profile_t *p) {
         if (!strcasecmp(k, "DOUBLE_MS")) { int x; if (parse_profile_int(v, &x)) p->double_ms = (uint16_t)(x < 100 ? 100 : x > 800 ? 800 : x); continue; }
         if (!strcasecmp(k, "TURBO_MS"))  { int x; if (parse_profile_int(v, &x)) p->turbo_ms = (uint16_t)(x < 20 ? 20 : x > 500 ? 500 : x); continue; }
         if (!strcasecmp(k, "LPAD") || !strcasecmp(k, "RPAD")) {
-            for (int i = 0; i < 4; i++) if (!strcasecmp(v, k_pad[i])) {
+            for (int i = 0; i < PAD_MODE_COUNT; i++) if (!strcasecmp(v, k_pad[i])) {
                 if (k[0] == 'L' || k[0] == 'l') p->lpad = (uint8_t)i; else p->rpad = (uint8_t)i;
             }
         } else if (!strcasecmp(k, "INVERT_LY"))  parse_profile_flag(v, &p->invert_ly);
@@ -308,7 +308,7 @@ int sc2_profile_parse_checked(const char *text, sc2_profile_t *p, int complete) 
             for (int i = 0; i < SC2_IN_COUNT; i++) if (i != IN_QAM && !strcasecmp(value, sc2_in_keys[i])) found = 1;
             if (!found) return -1;
         } else if (setting == 5 || setting == 6) {
-            int found = 0; for (int i = 0; i < 4; i++) if (!strcasecmp(value, k_pad[i])) found = 1;
+            int found = 0; for (int i = 0; i < PAD_MODE_COUNT; i++) if (!strcasecmp(value, k_pad[i])) found = 1;
             if (!found) return -1;
         } else if (setting == 11) {
             int found = 0; for (int i = 0; i < GYRO_MODES; i++) if (!strcasecmp(value, k_gyro[i])) found = 1;
@@ -362,7 +362,9 @@ int sc2_profile_format(const sc2_profile_t *p, char *out, size_t n) {
 #undef PUTCOMBO
     PUT("SHIFT=%s\n", p->shift_in >= 0 && p->shift_in < SC2_IN_COUNT ? sc2_in_keys[(int)p->shift_in] : "NONE");
     PUT("LONG_MS=%d\nDOUBLE_MS=%d\nTURBO_MS=%d\n", p->long_ms, p->double_ms, p->turbo_ms);
-    PUT("LPAD=%s\nRPAD=%s\n", k_pad[p->lpad & 3], k_pad[p->rpad & 3]);
+    PUT("LPAD=%s\nRPAD=%s\n",
+        k_pad[p->lpad < PAD_MODE_COUNT ? p->lpad : PAD_OFF],
+        k_pad[p->rpad < PAD_MODE_COUNT ? p->rpad : PAD_OFF]);
     PUT("INVERT_LY=%d\nINVERT_RY=%d\nSWAP_STICKS=%d\nDEADZONE=%d\n",
         p->invert_ly, p->invert_ry, p->swap_sticks, p->deadzone);
     PUT("GYRO=%s\nGYRO_AXIS=%s\nGYRO_SENS_X=%d\nGYRO_SENS_Y=%d\nGYRO_INVERT_X=%d\nGYRO_INVERT_Y=%d\nGYRO_ANTI_DEADZONE=%d\nGYRO_STEADINESS=%d\nGYRO_CURVE=%d\n",

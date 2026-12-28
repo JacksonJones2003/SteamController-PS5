@@ -54,10 +54,26 @@ static void test_dpad_thresholds(void) {
           (STEAM_DPAD_UP | STEAM_DPAD_LEFT));
 }
 
+static void test_relative_stick(void) {
+    int16_t x = 123, y = -123;
+    steam_pad_relative_to_stick(10000, -2000, 10000, -2000, &x, &y);
+    CHECK(x == 0 && y == 0);
+    steam_pad_relative_to_stick(12000, -4000, 10000, -2000, &x, &y);
+    CHECK(x == 2000 && y == -2000);
+    steam_pad_relative_to_stick(INT16_MAX, INT16_MAX, INT16_MIN, INT16_MIN, &x, &y);
+    CHECK(x == INT16_MAX && y == INT16_MAX);
+    steam_pad_relative_to_stick(INT16_MIN, INT16_MIN, INT16_MAX, INT16_MAX, &x, &y);
+    CHECK(x == INT16_MIN && y == INT16_MIN);
+    y = -123;
+    steam_pad_relative_to_stick(1, 2, 0, 0, NULL, &y);
+    CHECK(y == -123);
+}
+
 int main(void) {
     test_axes_and_triggers();
     test_touch_coordinates();
     test_dpad_thresholds();
+    test_relative_stick();
     if (failures) {
         fprintf(stderr, "%d of %d Steam mapping checks failed\n", failures, checks);
         return 1;
